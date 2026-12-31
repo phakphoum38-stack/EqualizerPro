@@ -15,7 +15,7 @@ void main() {
         'requiresMediaProjectionConsent': true,
         'captureStarted': false,
         'status': 'consent_required',
-          });
+      });
       expect(capability.apiSupported, isTrue);
       expect(capability.requiresMediaProjectionConsent, isTrue);
       expect(capability.captureStarted, isFalse);
