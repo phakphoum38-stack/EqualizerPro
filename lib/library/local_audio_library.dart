@@ -5,10 +5,12 @@ import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 export 'local_audio_storage_stub.dart'
-    if (dart.library.io) 'local_audio_storage_io.dart';
+    if (dart.library.io) 'local_audio_storage_io.dart'
+    if (dart.library.html) 'local_audio_storage_web.dart';
 
 import 'local_audio_storage_stub.dart'
     if (dart.library.io) 'local_audio_storage_io.dart'
+    if (dart.library.html) 'local_audio_storage_web.dart'
     as platform;
 
 class StoredAudioTrack {
@@ -53,7 +55,7 @@ class StoredAudioTrack {
 }
 
 /// Stores media bytes in private app storage and metadata only in preferences.
-/// Web builds use the conditional stub until an IndexedDB adapter is provided.
+/// Web builds use IndexedDB; native builds use private app storage.
 class LocalAudioLibrary {
   LocalAudioLibrary(this.preferences, {platform.LocalAudioStorage? storage})
     : _storage = storage ?? platform.createLocalAudioStorage();
