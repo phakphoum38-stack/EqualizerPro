@@ -65,7 +65,18 @@ void main() {
       expect(controller.message, contains('Studio Flat'));
       expect(
         controller.bands.map((band) => band.id).toList(),
-        ['band-1', 'band-2', 'band-3', 'band-4', 'band-5', 'band-6', 'band-7', 'band-8', 'band-9', 'band-0'],
+        [
+          'band-1',
+          'band-2',
+          'band-3',
+          'band-4',
+          'band-5',
+          'band-6',
+          'band-7',
+          'band-8',
+          'band-9',
+          'band-0',
+        ],
       );
     });
 
