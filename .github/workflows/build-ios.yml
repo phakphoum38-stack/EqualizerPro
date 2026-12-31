@@ -262,6 +262,8 @@ jobs:
 
   macos:
     name: Build macOS
+    # Native Apple builds are post-merge/manual validation, never PR merge gates.
+    if: github.event_name != 'pull_request'
     needs: validate
     runs-on: macos-15
     timeout-minutes: 60
@@ -312,6 +314,8 @@ jobs:
 
   ios:
     name: Build unsigned iOS IPA
+    # Native Apple builds are post-merge/manual validation, never PR merge gates.
+    if: github.event_name != 'pull_request'
     needs: validate
     runs-on: macos-15
     timeout-minutes: 60
