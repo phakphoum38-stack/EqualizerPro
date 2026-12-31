@@ -26,11 +26,27 @@ class EqMarkdownSanitizer {
   }
 
   static bool isAllowedLink(String href) {
-    final uri = Uri.tryParse(href.trim());
-    if (uri == null) return false;
+    final value = href.trim();
+    if (value.isEmpty || RegExp(r'[\u0000-\u0020\u007f]').hasMatch(value)) {
+      return false;
+    }
+    final uri = Uri.tryParse(value);
+    if (uri == null || uri.userInfo.isNotEmpty) return false;
     final scheme = uri.scheme.toLowerCase();
     if (scheme == 'https' || scheme == 'http') return uri.host.isNotEmpty;
     return scheme == 'mailto' && uri.path.isNotEmpty;
+  }
+
+  static bool isAllowedImage(String source) {
+    final value = source.trim();
+    if (value.isEmpty || RegExp(r'[\u0000-\u0020\u007f]').hasMatch(value)) {
+      return false;
+    }
+    final uri = Uri.tryParse(value);
+    return uri != null &&
+        uri.scheme.toLowerCase() == 'https' &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty;
   }
 }
 
@@ -71,7 +87,9 @@ class EqMarkdownViewer extends StatelessWidget {
       },
       imageBuilder: (uri, title, alt) {
         final url = uri.toString();
-        if (!url.startsWith('https://')) return const SizedBox.shrink();
+        if (!EqMarkdownSanitizer.isAllowedImage(url)) {
+          return const SizedBox.shrink();
+        }
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: ClipRRect(
