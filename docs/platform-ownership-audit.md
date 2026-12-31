@@ -36,3 +36,7 @@ The repository API reports GitHub Pages disabled, no homepage, no GitHub release
 3. Correct default-branch README links and product claims after the related PRs merge.
 4. Review third-party package licenses from the resolved dependency graph before shipping; this audit does not grant permission to copy third-party source code.
 5. Do not publish unsigned iOS archives or debug-signed Android builds as production-ready releases.
+
+## Audit interpretation
+
+This audit records repository and public listing metadata observed during the review. It does not establish ownership of similarly named third-party apps, domains, or packages, and it must be refreshed before any release or public ownership claim.
