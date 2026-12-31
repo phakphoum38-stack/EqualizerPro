@@ -40,3 +40,7 @@ The repository API reports GitHub Pages disabled, no homepage, no GitHub release
 ## Audit interpretation
 
 This audit records repository and public listing metadata observed during the review. It does not establish ownership of similarly named third-party apps, domains, or packages, and it must be refreshed before any release or public ownership claim.
+
+## Evidence maintenance
+
+Record the canonical project URL, package identifier, evidence date and source URL for each ownership or license finding. Re-check external listings and license terms before release; do not infer project ownership from a matching display name.
