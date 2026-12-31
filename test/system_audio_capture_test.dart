@@ -75,7 +75,7 @@ void main() {
               'status': 'consent_granted_starting',
               'captureStarted': false,
             };
-      });
+          });
 
       final result = await SystemAudioCapture().requestCapture();
       expect(result['status'], 'consent_granted_starting');
@@ -86,9 +86,9 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
-        expect(call.method, 'stopCapture');
-        return {'status': 'stop_requested', 'captureStarted': false};
-      });
+            expect(call.method, 'stopCapture');
+            return {'status': 'stop_requested', 'captureStarted': false};
+          });
 
       final result = await SystemAudioCapture().stopCapture();
       expect(result['status'], 'stop_requested');
