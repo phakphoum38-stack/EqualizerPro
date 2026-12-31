@@ -53,5 +53,39 @@ void main() {
       );
       expect(EqMarkdownSanitizer.isAllowedLink('//example.com'), isFalse);
     });
+
+    test('rejects unsafe URL credentials and control characters', () {
+      expect(
+        EqMarkdownSanitizer.isAllowedLink('https://user:pass@example.com'),
+        isFalse,
+      );
+      expect(
+        EqMarkdownSanitizer.isAllowedLink('https://example.com/a b'),
+        isFalse,
+      );
+      expect(
+        EqMarkdownSanitizer.isAllowedLink('https://example.com'),
+        isTrue,
+      );
+    });
+
+    test('allows only well-formed HTTPS images without credentials', () {
+      expect(
+        EqMarkdownSanitizer.isAllowedImage('https://cdn.example.com/image.png'),
+        isTrue,
+      );
+      expect(
+        EqMarkdownSanitizer.isAllowedImage('http://cdn.example.com/image.png'),
+        isFalse,
+      );
+      expect(
+        EqMarkdownSanitizer.isAllowedImage('https://user@cdn.example.com/a.png'),
+        isFalse,
+      );
+      expect(
+        EqMarkdownSanitizer.isAllowedImage('javascript:alert(1)'),
+        isFalse,
+      );
+    });
   });
 }
