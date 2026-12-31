@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/github/github_api_service.dart';
 
@@ -130,11 +131,16 @@ class _GithubAiWriterPageState extends State<GithubAiWriterPage> {
                   '${request['branch']} → ${request['base']}',
                 ),
                 trailing: const Icon(Icons.open_in_new),
-                onTap: () {
+                onTap: () async {
                   final number = request['number'];
                   if (number is int) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Pull Request #$number')),
+                    final uri = Uri.https(
+                      'github.com',
+                      '/phakphum12345/EqualizerPro-player/pull/$number',
+                    );
+                    await launchUrl(
+                      uri,
+                      mode: LaunchMode.externalApplication,
                     );
                   }
                 },
