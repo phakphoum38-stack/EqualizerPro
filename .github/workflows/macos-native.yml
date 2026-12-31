@@ -1,0 +1,76 @@
+name: macOS Native CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: equalizer-pro-macos-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: 3.44.4
+
+jobs:
+  macos:
+    name: Build and test macOS app
+    # Native macOS validation is post-merge/manual, not a PR merge gate.
+    if: github.event_name != 'pull_request'
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Prepare macOS toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter config --enable-macos-desktop --enable-swift-package-manager
+          brew list cmake >/dev/null 2>&1 || brew install cmake
+          flutter pub get
+          flutter doctor -v
+
+      - name: Run Flutter tests
+        run: flutter test
+
+      - name: Build macOS release
+        run: flutter build macos --release
+
+      - name: Package and verify macOS app
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_PATH="build/macos/Build/Products/Release/equalizer_pro.app"
+          if [ ! -d "$APP_PATH" ]; then
+            APP_PATH="$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' -type d -print -quit)"
+          fi
+          test -n "$APP_PATH" && test -d "$APP_PATH"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" equalizer-pro-macos.zip
+          shasum -a 256 equalizer-pro-macos.zip > equalizer-pro-macos.zip.sha256
+          unzip -t equalizer-pro-macos.zip
+          shasum -a 256 -c equalizer-pro-macos.zip.sha256
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: equalizer-pro-macos
+          path: |
+            equalizer-pro-macos.zip
+            equalizer-pro-macos.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
