@@ -1,0 +1,22 @@
+name: Temporary Dart format diagnostic
+
+on:
+  push:
+    branches:
+      - work/issue-12-android-capture-lifecycle
+
+permissions:
+  contents: read
+
+jobs:
+  format-diagnostic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.44.4"
+          channel: stable
+      - run: flutter pub get
+      - name: Print exact formatted capture test
+        run: dart format --output=show test/system_audio_capture_test.dart
