@@ -1,5 +1,4 @@
 ﻿import 'package:flutter/material.dart';
-import '../../../../core/markdown/markdown_runtime.dart';
 import '../../../equalizer/presentation/widgets/eq_markdown_with_preview.dart';
 
 class AiAssistantTab extends StatefulWidget {
