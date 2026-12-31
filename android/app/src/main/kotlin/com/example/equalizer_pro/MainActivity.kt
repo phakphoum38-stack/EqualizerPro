@@ -1,6 +1,8 @@
 package com.example.equalizer_pro
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -13,6 +15,7 @@ class MainActivity : FlutterActivity() {
     private val captureChannel = "equalizer_pro/audio_capture"
     private val captureEvents = "equalizer_pro/audio_capture_events"
     private val requestCodeCapture = 7302
+    private val requestCodeAudioPermission = 7303
     private var pendingCaptureResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -40,8 +43,14 @@ class MainActivity : FlutterActivity() {
                             result.error("consent_pending", "A capture consent request is already open.", null)
                         } else {
                             pendingCaptureResult = result
-                            val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                            startActivityForResult(manager.createScreenCaptureIntent(), requestCodeCapture)
+                            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                                requestPermissions(
+                                    arrayOf(Manifest.permission.RECORD_AUDIO),
+                                    requestCodeAudioPermission,
+                                )
+                            } else {
+                                launchProjectionConsent()
+                            }
                         }
                     }
                     "stopCapture" -> {
@@ -64,6 +73,29 @@ class MainActivity : FlutterActivity() {
                     AudioCaptureEvents.sink = null
                 }
             })
+    }
+
+    private fun launchProjectionConsent() {
+        val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        startActivityForResult(manager.createScreenCaptureIntent(), requestCodeCapture)
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != requestCodeAudioPermission) return
+        val result = pendingCaptureResult ?: return
+        if (grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED) {
+            pendingCaptureResult = null
+            result.success(mapOf("status" to "permission_denied", "captureStarted" to false))
+            AudioCaptureEvents.emitState("permission_denied")
+            return
+        }
+        launchProjectionConsent()
     }
 
     @Deprecated("Deprecated in Android")
