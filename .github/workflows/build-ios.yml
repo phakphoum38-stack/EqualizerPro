@@ -63,6 +63,9 @@ jobs:
       - name: Install packages
         run: flutter pub get
 
+      - name: Diagnose capture test formatting
+        run: dart format --output=show test/system_audio_capture_test.dart
+
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed lib test
 
