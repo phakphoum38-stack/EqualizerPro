@@ -4,13 +4,33 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class EqMarkdownSanitizer {
+  static const maxInputLength = 100000;
+
   static String sanitize(String raw) {
-    var t = raw;
-    if (t.length > 150000) t = t.substring(0, 150000);
-    t = t.replaceAll(RegExp(r'<script[^>]*>.*?</script>', caseSensitive: false, dotAll: true), '');
-    t = t.replaceAll(RegExp(r'<iframe[^>]*>.*?</iframe>', caseSensitive: false, dotAll: true), '');
-    t = t.replaceAll(RegExp(r'<form[^>]*>.*?</form>', caseSensitive: false, dotAll: true), '');
-    return t;
+    var text = raw.length > maxInputLength
+        ? raw.substring(0, maxInputLength)
+        : raw;
+
+    // Remove active-content blocks, including malformed or unclosed elements.
+    text = text.replaceAll(
+      RegExp(
+        r'<\\s*(script|style|iframe|object|embed|svg|math)\\b[^>]*>[\\s\\S]*?(?:<\\s*/\\s*\\1\\s*>|$)',
+        caseSensitive: false,
+      ),
+      '',
+    );
+
+    // Raw HTML is not part of this Markdown feature. Strip remaining tags so
+    // event-handler attributes and malformed HTML cannot reach the renderer.
+    return text.replaceAll(RegExp(r'<[^>]*>'), '');
+  }
+
+  static bool isAllowedLink(String href) {
+    final uri = Uri.tryParse(href.trim());
+    if (uri == null) return false;
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme == 'https' || scheme == 'http') return uri.host.isNotEmpty;
+    return scheme == 'mailto' && uri.path.isNotEmpty;
   }
 }
 
@@ -37,8 +57,9 @@ class EqMarkdownViewer extends StatelessWidget {
       ),
       onTapLink: (text, href, title) async {
         if (href == null) return;
-        final uri = Uri.tryParse(href);
-        if (uri != null && await canLaunchUrl(uri)) {
+        if (!EqMarkdownSanitizer.isAllowedLink(href)) return;
+        final uri = Uri.parse(href.trim());
+        if (await canLaunchUrl(uri)) {
           await launchUrl(uri, mode: LaunchMode.externalApplication);
         }
       },
