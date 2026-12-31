@@ -345,13 +345,16 @@ class StudioController extends ChangeNotifier {
           customPresets
             ..clear()
             ..addAll(
-              decoded.whereType<Map<String, dynamic>>().where((item) {
-                final gains = item['gains'];
-                return item['name'] is String &&
-                    gains is List &&
-                    gains.length == bands.length &&
-                    gains.every((gain) => gain is num);
-              }).map(
+              decoded
+                  .whereType<Map<String, dynamic>>()
+                  .where((item) {
+                    final gains = item['gains'];
+                    return item['name'] is String &&
+                        gains is List &&
+                        gains.length == bands.length &&
+                        gains.every((gain) => gain is num);
+                  })
+                  .map(
                 (item) => EqualizerPreset(
                   name: (item['name'] as String).trim(),
                   description: 'Your saved DSP profile',
@@ -367,7 +370,8 @@ class StudioController extends ChangeNotifier {
                   accentValue: 0xFFC8FF3D,
                   isCustom: true,
                 ),
-              ).where((preset) => preset.name.isNotEmpty),
+                  )
+                  .where((preset) => preset.name.isNotEmpty),
             );
         }
       } on FormatException {
@@ -395,10 +399,12 @@ class StudioController extends ChangeNotifier {
       'eq.custom_presets',
       jsonEncode(
         customPresets
-            .map((preset) => {
-                  'name': preset.name,
-                  'gains': preset.gains,
-                })
+            .map(
+              (preset) => {
+                'name': preset.name,
+                'gains': preset.gains,
+              },
+            )
             .toList(growable: false),
       ),
     );
