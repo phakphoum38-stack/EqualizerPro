@@ -16,9 +16,9 @@ class GitHubApiService {
   final http.Client _client;
 
   Map<String, String> get headers => {
-        'Authorization': 'Bearer $token',
-        'Accept': 'application/vnd.github+json',
-      };
+    'Authorization': 'Bearer $token',
+    'Accept': 'application/vnd.github+json',
+  };
 
   Future<List<Map<String, dynamic>>> listPullRequests() async {
     final url = Uri.https('api.github.com', '/repos/$owner/$repo/pulls', {
@@ -29,12 +29,17 @@ class GitHubApiService {
     if (response.statusCode != 200) return [];
     final decoded = jsonDecode(response.body);
     if (decoded is! List) return [];
-    return decoded.whereType<Map<String, dynamic>>().map((pr) => {
-      'number': pr['number'],
-      'title': pr['title'],
-      'branch': (pr['head'] as Map?)?['ref'],
-      'base': (pr['base'] as Map?)?['ref'],
-    }).toList();
+    return decoded
+        .whereType<Map<String, dynamic>>()
+        .map(
+          (pr) => {
+            'number': pr['number'],
+            'title': pr['title'],
+            'branch': (pr['head'] as Map?)?['ref'],
+            'base': (pr['base'] as Map?)?['ref'],
+          },
+        )
+        .toList();
   }
 
   void close() => _client.close();
