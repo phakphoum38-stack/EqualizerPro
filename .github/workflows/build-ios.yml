@@ -12,8 +12,6 @@ on:
         required: true
         default: "3"
   pull_request:
-    branches:
-      - main
   push:
     branches:
       - main
