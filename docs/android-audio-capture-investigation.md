@@ -20,3 +20,7 @@ This is a **capture lifecycle prototype**, not a working system-wide equalizer. 
 Automated tests cover platform guards, consent request dispatch, and stop dispatch. CI compilation is not proof that Android MediaProjection works on a physical device. Record device model, Android API level, source app, capture-policy outcome, and latency before enabling this feature for users.
 
 Never bypass DRM, protected content, source-app policy, or YouTube controls.
+
+## Consent lifecycle boundary
+
+Capture can begin only after the Android system consent flow succeeds and the required runtime permission is granted. A successful consent/session lifecycle is not proof that captured PCM reaches the SoLoud DSP chain; that integration and physical-device evidence remain separate acceptance criteria.
