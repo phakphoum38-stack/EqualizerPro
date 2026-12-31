@@ -19,9 +19,9 @@ class _FakeAiProvider implements AiProvider {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('uses the configured provider and displays its response', (
-    tester,
-  ) async {
+  testWidgets(
+    'uses the configured provider and displays its response',
+    (tester) async {
     final provider = _FakeAiProvider('Use a gentle 2 dB bass lift.');
     await tester.pumpWidget(
       MaterialApp(
@@ -36,9 +36,9 @@ void main() {
     expect(find.textContaining('gentle 2 dB bass lift'), findsOneWidget);
   });
 
-  testWidgets('falls back to the offline guide without a provider', (
-    tester,
-  ) async {
+  testWidgets(
+    'falls back to the offline guide without a provider',
+    (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(body: AiAssistantTab()),
