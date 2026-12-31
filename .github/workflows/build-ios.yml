@@ -63,6 +63,11 @@ jobs:
       - name: Install packages
         run: flutter pub get
 
+      - name: Temporary formatter diff diagnostic
+        run: |
+          dart format lib test
+          git diff -- lib/studio/studio_controller.dart lib/studio/studio_shell.dart test/github_api_service_test.dart lib/studio/studio_pages.dart lib/features/ai/presentation/pages/ai_assistant_tab.dart test/ai_assistant_provider_test.dart
+
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed lib test
 
