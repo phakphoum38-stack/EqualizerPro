@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../features/ai/presentation/pages/ai_assistant_tab.dart';
+import '../features/github/presentation/pages/github_ai_writer_page.dart';
+import '../features/help/presentation/pages/help_page.dart';
+
 import 'studio_controller.dart';
 import 'studio_pages.dart';
 import 'studio_painters.dart';
@@ -221,6 +225,36 @@ class _TopBar extends StatelessWidget {
             icon: const Icon(Icons.add_rounded),
           ),
           const SizedBox(width: 8),
+          PopupMenuButton<String>(
+            tooltip: 'More tools',
+            icon: const Icon(Icons.more_horiz_rounded),
+            onSelected: (value) {
+              final Widget page;
+              switch (value) {
+                case 'assistant':
+                  page = Scaffold(
+                    backgroundColor: const Color(0xFF080B11),
+                    appBar: AppBar(title: const Text('EQ Assistant')),
+                    body: const AiAssistantTab(),
+                  );
+                  break;
+                case 'writer':
+                  page = const GithubAiWriterPage();
+                  break;
+                default:
+                  page = const HelpPage();
+                  break;
+              }
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => page),
+              );
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'assistant', child: Text('EQ Assistant')),
+              PopupMenuItem(value: 'writer', child: Text('GitHub PR Workspace')),
+              PopupMenuItem(value: 'help', child: Text('Help')),
+            ],
+          ),
           CircleAvatar(
             radius: 20,
             backgroundColor: const Color(0xFF202832),
