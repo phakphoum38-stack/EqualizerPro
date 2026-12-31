@@ -11,11 +11,11 @@
 
 ## Browser
 
-The conditional browser adapter currently reports imported media as unsupported and does not write to browser storage. IndexedDB is a separate follow-up; do not claim cross-session Web persistence yet.
+The browser adapter stores imported media in IndexedDB so tracks survive page reloads. Browser profiles that disable IndexedDB or exhaust quota must report an import error without committing metadata.
 
 ## Web follow-up
 
-The native adapter in this PR intentionally leaves browser persistence to the separate IndexedDB implementation in PR #11.
+The Web adapter is implemented in PR #11 and uses the same metadata and SHA-256 integrity checks as the native library.
 
 ## Validation still required
 
