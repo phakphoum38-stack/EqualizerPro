@@ -1,4 +1,4 @@
-name: Build all platforms
+name: Flutter CI
 
 # Re-trigger validation after the GitHub Actions runner dispatch incident.
 
@@ -34,7 +34,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: equalizer-pro-all-${{ github.ref }}
+  group: equalizer-pro-flutter-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -62,18 +62,6 @@ jobs:
 
       - name: Install packages
         run: flutter pub get
-
-      - name: Format validation workspace
-        run: dart format lib test
-
-      - name: Upload formatted source snapshot
-        uses: actions/upload-artifact@v7
-        with:
-          name: formatted-source-${{ github.event.pull_request.number || github.run_number }}
-          path: |
-            lib/
-            test/
-          retention-days: 2
 
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed lib test
