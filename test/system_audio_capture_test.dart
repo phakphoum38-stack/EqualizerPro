@@ -71,7 +71,10 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
             expect(call.method, 'requestCapture');
-            return {'status': 'consent_granted_starting', 'captureStarted': false};
+            return {
+              'status': 'consent_granted_starting',
+              'captureStarted': false,
+            };
           });
 
       final result = await SystemAudioCapture().requestCapture();
