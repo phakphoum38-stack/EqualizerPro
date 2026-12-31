@@ -14,12 +14,26 @@ void main() {
         'minimumSdk': 29,
         'requiresMediaProjectionConsent': true,
         'captureStarted': false,
-        'status': 'api_available_consent_and_dsp_pipeline_required',
+        'status': 'consent_required',
       });
       expect(capability.apiSupported, isTrue);
       expect(capability.requiresMediaProjectionConsent, isTrue);
       expect(capability.captureStarted, isFalse);
       expect(capability.readyForCapture, isFalse);
+    });
+
+    test('reports ready only after consented capture actually starts', () {
+      final capability = SystemAudioCaptureCapability.fromMap({
+        'apiSupported': true,
+        'androidSdk': 35,
+        'minimumSdk': 29,
+        'requiresMediaProjectionConsent': true,
+        'captureStarted': true,
+        'status': 'capturing',
+      });
+      expect(capability.apiSupported, isTrue);
+      expect(capability.captureStarted, isTrue);
+      expect(capability.readyForCapture, isTrue);
     });
 
     test('reports old Android as unsupported', () {
@@ -34,49 +48,50 @@ void main() {
       expect(capability.apiSupported, isFalse);
       expect(capability.readyForCapture, isFalse);
     });
-    test('iOS reports external-app capture unsupported', () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      addTearDown(() {
-        debugDefaultTargetPlatformOverride = null;
-      });
+  });
 
-      final capability = await SystemAudioCapture().getCapability();
+  group('SystemAudioCapture platform guards', () {
+    const channel = MethodChannel('equalizer_pro/audio_capture');
 
-      expect(capability.apiSupported, isFalse);
-      expect(capability.captureStarted, isFalse);
-      expect(capability.readyForCapture, isFalse);
-      expect(capability.status, 'android_only');
+    tearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
     });
 
-    test('Android API probe does not claim capture before consent', () async {
+    test('does not request capture on iOS', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      final result = await SystemAudioCapture().requestCapture();
+      expect(result['status'], 'android_only');
+      expect(result['captureStarted'], isFalse);
+    });
+
+    test('forwards Android consent request to native bridge', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      addTearDown(() {
-        debugDefaultTargetPlatformOverride = null;
-      });
-      const channel = MethodChannel('equalizer_pro/audio_capture');
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
-            expect(call.method, 'getCaptureCapability');
+            expect(call.method, 'requestCapture');
             return {
-              'apiSupported': true,
-              'androidSdk': 35,
-              'minimumSdk': 29,
-              'requiresMediaProjectionConsent': true,
+              'status': 'consent_granted_starting',
               'captureStarted': false,
-              'status': 'api_available_consent_and_dsp_pipeline_required',
             };
           });
-      addTearDown(() {
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, null);
-      });
 
-      final capability = await SystemAudioCapture().getCapability();
+      final result = await SystemAudioCapture().requestCapture();
+      expect(result['status'], 'consent_granted_starting');
+      expect(result['captureStarted'], isFalse);
+    });
 
-      expect(capability.apiSupported, isTrue);
-      expect(capability.requiresMediaProjectionConsent, isTrue);
-      expect(capability.captureStarted, isFalse);
-      expect(capability.readyForCapture, isFalse);
+    test('forwards stop request to native bridge', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            expect(call.method, 'stopCapture');
+            return {'status': 'stop_requested', 'captureStarted': false};
+          });
+
+      final result = await SystemAudioCapture().stopCapture();
+      expect(result['status'], 'stop_requested');
     });
   });
 }
