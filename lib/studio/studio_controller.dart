@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:audio_session/audio_session.dart';
@@ -9,10 +10,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../audio/dsp_parameter_mapper.dart';
+import '../library/local_audio_library.dart';
 import 'studio_models.dart';
 
 class StudioController extends ChangeNotifier {
-  StudioController({required this.audioEnabled});
+  StudioController({
+    required this.audioEnabled,
+    LocalAudioLibrary? localAudioLibrary,
+  }) : _localLibrary = localAudioLibrary;
 
   static const _frequencies = <String>[
     '32',
@@ -51,6 +57,7 @@ class StudioController extends ChangeNotifier {
   );
 
   final List<AudioTrack> tracks = [];
+  LocalAudioLibrary? _localLibrary;
   final List<EqualizerPreset> customPresets = [];
 
   int selectedTab = 0;
@@ -147,6 +154,7 @@ class StudioController extends ChangeNotifier {
 
   Future<void> initialize() async {
     await _restoreSettings();
+    await _restoreLocalTracks();
     if (!audioEnabled || _disposed) return;
     try {
       final session = await AudioSession.instance;
@@ -259,12 +267,12 @@ class StudioController extends ChangeNotifier {
     if (!bass.isActive) bass.activate();
     bass
       ..wet.value = bassBoost
-      ..boost.value = 1 + bassBoost * 6;
+      ..boost.value = DspParameterMapper.bassBoostMultiplier(bassBoost);
 
     final space = _engine.filters.freeverbFilter;
     if (!space.isActive) space.activate();
     space
-      ..wet.value = spatialAudio * 0.42
+      ..wet.value = DspParameterMapper.reverbWet(spatialAudio)
       ..roomSize.value = 0.2 + spatialAudio * 0.75
       ..damp.value = 0.28 + spatialAudio * 0.5
       ..width.value = stereoWidth;
@@ -302,10 +310,8 @@ class StudioController extends ChangeNotifier {
     final equalizer = _engine.filters.parametricEqFilter;
     for (final band in bands) {
       final engineIndex = _bandIndex(band);
-      equalizer.bandGain(engineIndex).value = math
-          .pow(10, band.gain / 20)
-          .toDouble()
-          .clamp(0, 4);
+      equalizer.bandGain(engineIndex).value =
+          DspParameterMapper.equalizerLinearGain(band.gain);
     }
   }
 
@@ -336,7 +342,81 @@ class StudioController extends ChangeNotifier {
     warmSaturation = preferences.getBool('effect.warm') ?? warmSaturation;
     equalizerEnabled = preferences.getBool('eq.enabled') ?? equalizerEnabled;
     activePresetName = preferences.getString('eq.preset') ?? activePresetName;
+    final encodedPresets = preferences.getString('eq.custom_presets');
+    if (encodedPresets != null) {
+      try {
+        final decoded = jsonDecode(encodedPresets);
+        if (decoded is List) {
+          customPresets
+            ..clear()
+            ..addAll(
+              decoded
+                  .whereType<Map<String, dynamic>>()
+                  .where((item) {
+                    final gains = item['gains'];
+                    return item['name'] is String &&
+                        gains is List &&
+                        gains.length == bands.length &&
+                        gains.every((gain) => gain is num);
+                  })
+                  .map(
+                    (item) => EqualizerPreset(
+                      name: (item['name'] as String).trim(),
+                      description: 'Your saved DSP profile',
+                      icon: Icons.tune_rounded,
+                      gains: (item['gains'] as List)
+                          .map(
+                            (gain) => (gain as num)
+                                .toDouble()
+                                .clamp(-12, 12)
+                                .toDouble(),
+                          )
+                          .toList(growable: false),
+                      accentValue: 0xFFC8FF3D,
+                      isCustom: true,
+                    ),
+                  )
+                  .where((preset) => preset.name.isNotEmpty),
+            );
+        }
+      } on FormatException {
+        customPresets.clear();
+      }
+    }
     notifyListeners();
+  }
+
+  Future<LocalAudioLibrary> _getLocalLibrary() async {
+    return _localLibrary ??= LocalAudioLibrary(
+      await SharedPreferences.getInstance(),
+    );
+  }
+
+  Future<void> _restoreLocalTracks() async {
+    try {
+      final library = await _getLocalLibrary();
+      final restored = <AudioTrack>[];
+      for (final metadata in library.loadMetadata()) {
+        final bytes = await library.read(metadata);
+        restored.add(
+          AudioTrack(
+            id: metadata.id,
+            name: metadata.name,
+            extension: metadata.extension,
+            size: metadata.size,
+            bytes: bytes ?? Uint8List(0),
+            isAvailable: bytes != null,
+          ),
+        );
+      }
+      if (_disposed) return;
+      tracks
+        ..clear()
+        ..addAll(restored);
+      notifyListeners();
+    } catch (error) {
+      _setMessage('Saved audio library could not be restored: $error', true);
+    }
   }
 
   Future<void> _persistSettings() async {
@@ -353,6 +433,14 @@ class StudioController extends ChangeNotifier {
     await preferences.setBool('effect.warm', warmSaturation);
     await preferences.setBool('eq.enabled', equalizerEnabled);
     await preferences.setString('eq.preset', activePresetName);
+    await preferences.setString(
+      'eq.custom_presets',
+      jsonEncode(
+        customPresets
+            .map((preset) => {'name': preset.name, 'gains': preset.gains})
+            .toList(growable: false),
+      ),
+    );
   }
 
   void selectTab(int index) {
@@ -365,7 +453,7 @@ class StudioController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> pickAudioFiles({bool multiple = false}) async {
+  Future<void> pickAudioFiles({bool multiple = true}) async {
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -405,23 +493,94 @@ class StudioController extends ChangeNotifier {
       _setMessage('$fileName is empty.', true);
       return;
     }
-    final cleanName = fileName.contains('.')
-        ? fileName.substring(0, fileName.lastIndexOf('.'))
-        : fileName;
-    tracks.add(
-      AudioTrack(
-        name: cleanName,
-        extension: extension.toUpperCase(),
-        size: bytes.length,
+    try {
+      final library = await _getLocalLibrary();
+      final stored = await library.importBytes(fileName, bytes);
+      final existingIndex = tracks.indexWhere((track) => track.id == stored.id);
+      if (existingIndex >= 0 && tracks[existingIndex].isAvailable) {
+        _setMessage('${stored.name} is already in your library.');
+        return;
+      }
+      final restoredTrack = AudioTrack(
+        id: stored.id,
+        name: stored.name,
+        extension: stored.extension,
+        size: stored.size,
         bytes: bytes,
-      ),
-    );
-    await playTrack(tracks.length - 1, autoPlay: false);
-    _setMessage('${tracks.last.name} added with live DSP enabled.');
+        isAvailable: true,
+      );
+      if (existingIndex >= 0) {
+        tracks[existingIndex] = restoredTrack;
+        await playTrack(existingIndex, autoPlay: false);
+        _setMessage('${stored.name} was restored to your device library.');
+        return;
+      }
+      tracks.add(restoredTrack);
+      await playTrack(tracks.length - 1, autoPlay: false);
+      _setMessage(
+        '${stored.name} saved to your device library with live DSP enabled.',
+      );
+    } catch (error) {
+      _setMessage(
+        'Could not save $fileName to the local library: $error',
+        true,
+      );
+    }
+  }
+
+  Future<void> removeTrack(int index) async {
+    if (index < 0 || index >= tracks.length) return;
+    final track = tracks[index];
+    if (track.id != null) {
+      await (await _getLocalLibrary()).remove(track.id!);
+    }
+    if (currentTrackIndex == index) {
+      await _releaseCurrentSource();
+      currentTrackIndex = null;
+      isPlaying = false;
+      position = Duration.zero;
+      duration = Duration.zero;
+    } else if (currentTrackIndex != null && currentTrackIndex! > index) {
+      currentTrackIndex = currentTrackIndex! - 1;
+    }
+    tracks.removeAt(index);
+    notifyListeners();
+  }
+
+  Future<void> reorderTracks(int oldIndex, int newIndex) async {
+    if (oldIndex < 0 ||
+        oldIndex >= tracks.length ||
+        newIndex < 0 ||
+        newIndex >= tracks.length) {
+      return;
+    }
+    final track = tracks.removeAt(oldIndex);
+    tracks.insert(newIndex, track);
+    if (track.id != null) {
+      await (await _getLocalLibrary()).reorder(oldIndex, newIndex);
+    }
+    final selectedIndex = currentTrackIndex;
+    if (selectedIndex != null) {
+      if (selectedIndex == oldIndex) {
+        currentTrackIndex = newIndex;
+      } else if (oldIndex < selectedIndex && newIndex >= selectedIndex) {
+        currentTrackIndex = selectedIndex - 1;
+      } else if (oldIndex > selectedIndex && newIndex <= selectedIndex) {
+        currentTrackIndex = selectedIndex + 1;
+      }
+    }
+    notifyListeners();
   }
 
   Future<void> playTrack(int index, {bool autoPlay = true}) async {
     if (index < 0 || index >= tracks.length) return;
+    if (!tracks[index].isAvailable || tracks[index].bytes.isEmpty) {
+      _setMessage(
+        'This saved audio file is unavailable. Remove it and import it again.',
+        true,
+      );
+      return;
+    }
     currentTrackIndex = index;
     position = Duration.zero;
     duration = Duration.zero;
@@ -564,13 +723,27 @@ class StudioController extends ChangeNotifier {
     applyPreset(builtInPresets.first);
   }
 
-  void saveCustomPreset(String name) {
+  Future<void> saveCustomPreset(String name) async {
     final cleanName = name.trim();
-    if (cleanName.isEmpty) return;
+    if (cleanName.isEmpty) {
+      _setMessage('Enter a name for this preset.', true);
+      return;
+    }
+    final normalizedName = cleanName.toLowerCase();
+    if (builtInPresets.any(
+      (preset) => preset.name.toLowerCase() == normalizedName,
+    )) {
+      _setMessage('That name is already used by a built-in preset.', true);
+      return;
+    }
+    customPresets.removeWhere(
+      (preset) => preset.name.toLowerCase() == normalizedName,
+    );
+    if (customPresets.length >= 50) customPresets.removeAt(0);
     customPresets.add(
       EqualizerPreset(
         name: cleanName,
-        description: 'Your custom DSP profile',
+        description: 'Your saved DSP profile',
         icon: Icons.tune_rounded,
         gains: _gainsInFrequencyOrder(),
         accentValue: 0xFFC8FF3D,
@@ -578,8 +751,9 @@ class StudioController extends ChangeNotifier {
       ),
     );
     activePresetName = cleanName;
+    await _persistSettings();
     notifyListeners();
-    _setMessage('$cleanName saved for this session.');
+    _setMessage('$cleanName saved on this device.');
   }
 
   void toggleEqualizer() {
@@ -644,7 +818,9 @@ class StudioController extends ChangeNotifier {
 
   void setOutputGain(double value) {
     outputGain = value;
-    _runDsp(() => _engine.setGlobalVolume(value));
+    _runDsp(
+      () => _engine.setGlobalVolume(DspParameterMapper.outputGain(value)),
+    );
     notifyListeners();
     unawaited(_persistSettings());
   }
