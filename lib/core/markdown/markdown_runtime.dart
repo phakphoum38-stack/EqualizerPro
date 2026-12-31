@@ -42,8 +42,8 @@ class EqMarkdownViewer extends StatelessWidget {
           await launchUrl(uri, mode: LaunchMode.externalApplication);
         }
       },
-      imageBuilder: (uri, title, alt) {
-        final url = uri.toString();
+      sizedImageBuilder: (config) {
+        final url = config.uri.toString();
         if (!url.startsWith('https://')) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -51,6 +51,8 @@ class EqMarkdownViewer extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             child: CachedNetworkImage(
               imageUrl: url,
+              width: config.width,
+              height: config.height,
               placeholder: (c, u) => const SizedBox(height: 80, child: Center(child: CircularProgressIndicator())),
               errorWidget: (c, u, e) => const Icon(Icons.broken_image),
             ),
