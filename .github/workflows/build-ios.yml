@@ -1,6 +1,7 @@
 name: Flutter CI (artifact checksum verification)
 
 # Re-trigger validation after the GitHub Actions runner dispatch incident.
+# iOS and macOS native packaging is validated by dedicated post-merge workflows.
 
 on:
   workflow_dispatch:
