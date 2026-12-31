@@ -8,27 +8,15 @@ class EqMarkdownSanitizer {
     var t = raw;
     if (t.length > 150000) t = t.substring(0, 150000);
     t = t.replaceAll(
-      RegExp(
-        r'<script[^>]*>.*?</script>',
-        caseSensitive: false,
-        dotAll: true,
-      ),
+      RegExp(r'<script[^>]*>.*?</script>', caseSensitive: false, dotAll: true),
       '',
     );
     t = t.replaceAll(
-      RegExp(
-        r'<iframe[^>]*>.*?</iframe>',
-        caseSensitive: false,
-        dotAll: true,
-      ),
+      RegExp(r'<iframe[^>]*>.*?</iframe>', caseSensitive: false, dotAll: true),
       '',
     );
     t = t.replaceAll(
-      RegExp(
-        r'<form[^>]*>.*?</form>',
-        caseSensitive: false,
-        dotAll: true,
-      ),
+      RegExp(r'<form[^>]*>.*?</form>', caseSensitive: false, dotAll: true),
       '',
     );
     return t;
