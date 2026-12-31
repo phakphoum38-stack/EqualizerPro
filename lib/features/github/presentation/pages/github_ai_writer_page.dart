@@ -50,7 +50,8 @@ class _GithubAiWriterPageState extends State<GithubAiWriterPage> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _message = 'Could not load Pull Requests. Check your connection and token.';
+        _message =
+            'Could not load Pull Requests. Check your connection and token.';
       });
     } finally {
       service.close();
@@ -124,12 +125,8 @@ class _GithubAiWriterPageState extends State<GithubAiWriterPage> {
             Card(
               color: const Color(0xFF111720),
               child: ListTile(
-                title: Text(
-                  'PR #${request['number']}: ${request['title']}',
-                ),
-                subtitle: Text(
-                  '${request['branch']} → ${request['base']}',
-                ),
+                title: Text('PR #${request['number']}: ${request['title']}'),
+                subtitle: Text('${request['branch']} → ${request['base']}'),
                 trailing: const Icon(Icons.open_in_new),
                 onTap: () async {
                   final number = request['number'];
@@ -138,10 +135,7 @@ class _GithubAiWriterPageState extends State<GithubAiWriterPage> {
                       'github.com',
                       '/phakphum12345/EqualizerPro-player/pull/$number',
                     );
-                    await launchUrl(
-                      uri,
-                      mode: LaunchMode.externalApplication,
-                    );
+                    await launchUrl(uri, mode: LaunchMode.externalApplication);
                   }
                 },
               ),
