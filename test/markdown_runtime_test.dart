@@ -24,7 +24,7 @@ void main() {
     test('preserves Markdown while enforcing the input limit', () {
       expect(EqMarkdownSanitizer.sanitize('**safe**'), '**safe**');
       expect(
-        EqMarkdownSanitizer.sanitize('a' * 100001).length,
+        EqMarkdownSanitizer.sanitize(List.filled(100001, 'a').join()).length,
         EqMarkdownSanitizer.maxInputLength,
       );
     });
