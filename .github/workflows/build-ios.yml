@@ -75,11 +75,6 @@ jobs:
             test/
           retention-days: 2
 
-      - name: Temporary formatter diff diagnostic
-        run: |
-          dart format lib test
-          git diff -- lib/studio/studio_controller.dart lib/studio/studio_shell.dart test/github_api_service_test.dart
-
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed lib test
 
