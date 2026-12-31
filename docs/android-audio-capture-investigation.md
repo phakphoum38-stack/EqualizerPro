@@ -24,3 +24,7 @@ Never bypass DRM, protected content, source-app policy, or YouTube controls.
 ## Consent lifecycle boundary
 
 Capture can begin only after the Android system consent flow succeeds and the required runtime permission is granted. A successful consent/session lifecycle is not proof that captured PCM reaches the SoLoud DSP chain; that integration and physical-device evidence remain separate acceptance criteria.
+
+## Lifecycle regression acceptance
+
+Cover user cancellation, revoked consent, capture stop, app lifecycle changes, stream errors and disposal. Every terminal path must stop the capture session and release its projection/stream resources. Captured PCM-to-DSP routing remains a separate acceptance item.
