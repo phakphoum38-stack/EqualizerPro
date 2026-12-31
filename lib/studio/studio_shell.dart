@@ -245,9 +245,9 @@ class _TopBar extends StatelessWidget {
                   page = const HelpPage();
                   break;
               }
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => page),
-              );
+              Navigator.of(
+                context,
+              ).push(MaterialPageRoute<void>(builder: (_) => page));
             },
             itemBuilder: (_) => const [
               PopupMenuItem(value: 'assistant', child: Text('EQ Assistant')),
@@ -401,8 +401,8 @@ class _EngineStatus extends StatelessWidget {
               color: ready && active
                   ? const Color(0xFFC8FF3D)
                   : ready
-                      ? const Color(0xFFFFD86B)
-                      : Colors.white30,
+                  ? const Color(0xFFFFD86B)
+                  : Colors.white30,
               shape: BoxShape.circle,
               boxShadow: ready && active
                   ? const [BoxShadow(color: Color(0x88C8FF3D), blurRadius: 8)]
@@ -414,8 +414,8 @@ class _EngineStatus extends StatelessWidget {
             !ready
                 ? 'DSP STARTING'
                 : active
-                    ? 'DSP LIVE'
-                    : 'EQ BYPASSED',
+                ? 'DSP LIVE'
+                : 'EQ BYPASSED',
             style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
           ),
         ],
