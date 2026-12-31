@@ -194,3 +194,5 @@ The app uses `flutter_soloud` for low-latency playback, its 10-band parametric E
 ## Custom preset persistence
 
 Custom EQ presets and their band gains are saved locally on the device and restored when EqualizerPro starts. Saving a preset with an existing custom name replaces that preset; built-in preset names remain reserved.
+
+The GitHub workspace uses a read-only Pull Requests endpoint; its token is held in memory for the session and is never written to app preferences.
