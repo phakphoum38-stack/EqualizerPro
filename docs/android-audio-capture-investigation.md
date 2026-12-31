@@ -30,3 +30,7 @@ The existing Flutter audio path uses SoLoud to decode and process imported files
 3. Establish a streaming PCM DSP interface (or prove a supported SoLoud stream API).
 4. Test denial, revocation, source-app opt-out, interruption, latency, and resource cleanup.
 5. Verify audibly on physical Android 10+ devices; emulator checks alone are insufficient.
+
+## Capability probe boundary
+
+The current probe reports Android API-level support only. It does not request MediaProjection consent, start a capture session, receive PCM, or apply EqualizerPro DSP to another app's audio. UI and release notes must keep this distinction explicit.
