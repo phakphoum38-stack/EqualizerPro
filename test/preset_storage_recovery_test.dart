@@ -7,7 +7,9 @@ void main() {
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('malformed saved preset JSON safely restores an empty custom list', () async {
+  test(
+    'malformed saved preset JSON safely restores an empty custom list',
+    () async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('eq.custom_presets', '{broken');
     final controller = StudioController(audioEnabled: false);
@@ -16,7 +18,9 @@ void main() {
     controller.dispose();
   });
 
-  test('invalid saved preset shapes and out-of-range gains are handled safely', () async {
+  test(
+    'invalid saved preset shapes and out-of-range gains are handled safely',
+    () async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('eq.custom_presets',
         '[{"name":"Bad","gains":[1,2]},{"name":"Clamped","gains":[99,99,99,99,99,99,99,99,99,99]}]');
@@ -28,7 +32,9 @@ void main() {
     controller.dispose();
   });
 
-  test('rejects built-in preset names and replaces custom names case-insensitively', () async {
+  test(
+    'rejects built-in preset names and replaces custom names case-insensitively',
+    () async {
     final controller = StudioController(audioEnabled: false);
     await controller.initialize();
     await controller.saveCustomPreset('Signature');
