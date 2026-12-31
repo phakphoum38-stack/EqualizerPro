@@ -37,7 +37,7 @@ class GitHubApiService {
         'message': message,
         'content': base64Encode(utf8.encode(content)),
         'branch': branch,
-        if (sha != null) 'sha': sha,
+        ...?(sha == null ? null : {'sha': sha}),
       });
       final res = await http.put(url, headers: headers, body: body);
       return res.statusCode == 200 || res.statusCode == 201;
