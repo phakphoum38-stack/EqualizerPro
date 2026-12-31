@@ -11,10 +11,7 @@ void main() {
     });
 
     test('removes unclosed active content and raw HTML attributes', () {
-      expect(
-        EqMarkdownSanitizer.sanitize('safe<script>alert(1)'),
-        'safe',
-      );
+      expect(EqMarkdownSanitizer.sanitize('safe<script>alert(1)'), 'safe');
       expect(
         EqMarkdownSanitizer.sanitize('<img src=x onerror=alert(1)>visible'),
         'visible',
@@ -30,12 +27,30 @@ void main() {
     });
 
     test('allows only web and mail links', () {
-      expect(EqMarkdownSanitizer.isAllowedLink('https://example.com/a'), isTrue);
-      expect(EqMarkdownSanitizer.isAllowedLink('http://example.com'), isTrue);
-      expect(EqMarkdownSanitizer.isAllowedLink('mailto:test@example.com'), isTrue);
-      expect(EqMarkdownSanitizer.isAllowedLink('javascript:alert(1)'), isFalse);
-      expect(EqMarkdownSanitizer.isAllowedLink('data:text/html,hi'), isFalse);
-      expect(EqMarkdownSanitizer.isAllowedLink('file:///etc/passwd'), isFalse);
+      expect(
+        EqMarkdownSanitizer.isAllowedLink('https://example.com/a'),
+        isTrue,
+      );
+      expect(
+        EqMarkdownSanitizer.isAllowedLink('http://example.com'),
+        isTrue,
+      );
+      expect(
+        EqMarkdownSanitizer.isAllowedLink('mailto:test@example.com'),
+        isTrue,
+      );
+      expect(
+        EqMarkdownSanitizer.isAllowedLink('javascript:alert(1)'),
+        isFalse,
+      );
+      expect(
+        EqMarkdownSanitizer.isAllowedLink('data:text/html,hi'),
+        isFalse,
+      );
+      expect(
+        EqMarkdownSanitizer.isAllowedLink('file:///etc/passwd'),
+        isFalse,
+      );
       expect(EqMarkdownSanitizer.isAllowedLink('//example.com'), isFalse);
     });
   });
