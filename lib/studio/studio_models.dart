@@ -41,12 +41,16 @@ class AudioTrack {
     required this.extension,
     required this.size,
     required this.bytes,
+    this.id,
+    this.isAvailable = true,
   });
 
   final String name;
   final String extension;
   final int size;
   final Uint8List bytes;
+  final String? id;
+  final bool isAvailable;
 
   String get displaySize {
     if (size >= 1024 * 1024) {
