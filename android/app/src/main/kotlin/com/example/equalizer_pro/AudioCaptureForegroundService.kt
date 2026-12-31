@@ -32,7 +32,9 @@ object AudioCaptureEvents {
     }
 
     fun emitPcm(bytes: ByteArray) {
-        mainHandler.post { sink?.success(mapOf("type" to "pcm", "data" to bytes)) }
+        // Deliver from the bounded dispatcher thread; do not enqueue an unbounded
+        // second copy of PCM events on the Android main-thread message queue.
+        sink?.success(mapOf("type" to "pcm", "data" to bytes))
     }
 }
 
