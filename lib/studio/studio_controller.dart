@@ -399,12 +399,7 @@ class StudioController extends ChangeNotifier {
       'eq.custom_presets',
       jsonEncode(
         customPresets
-            .map(
-              (preset) => {
-                'name': preset.name,
-                'gains': preset.gains,
-              },
-            )
+            .map((preset) => {'name': preset.name, 'gains': preset.gains})
             .toList(growable: false),
       ),
     );
