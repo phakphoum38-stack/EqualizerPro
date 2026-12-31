@@ -33,9 +33,7 @@ class _AiAssistantTabState extends State<AiAssistantTab> {
       _ownsProvider = false;
     } else {
       try {
-        _provider = HttpAiProvider(
-          config: AiProviderConfig.fromEnvironment(),
-        );
+        _provider = HttpAiProvider(config: AiProviderConfig.fromEnvironment());
         _ownsProvider = true;
       } on AiProviderException {
         _provider = null;
@@ -85,7 +83,8 @@ class _AiAssistantTabState extends State<AiAssistantTab> {
     final provider = _provider;
     if (provider == null) {
       setState(() {
-        response = '''# คำแนะนำสำหรับ: $query
+        response =
+            '''# คำแนะนำสำหรับ: $query
 
 ${_offlineAdvice(query)}
 
@@ -108,7 +107,8 @@ ${_offlineAdvice(query)}
     } on AiProviderException catch (error) {
       if (!mounted) return;
       setState(() {
-        response = '''# ใช้คำแนะนำออฟไลน์แทน
+        response =
+            '''# ใช้คำแนะนำออฟไลน์แทน
 
 AI proxy: ${error.message}
 
