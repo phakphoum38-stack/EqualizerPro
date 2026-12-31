@@ -357,7 +357,12 @@ class StudioController extends ChangeNotifier {
                   description: 'Your saved DSP profile',
                   icon: Icons.tune_rounded,
                   gains: (item['gains'] as List)
-                      .map((gain) => (gain as num).toDouble().clamp(-12, 12).toDouble())
+                      .map(
+                        (gain) => (gain as num)
+                            .toDouble()
+                            .clamp(-12, 12)
+                            .toDouble(),
+                      )
                       .toList(growable: false),
                   accentValue: 0xFFC8FF3D,
                   isCustom: true,
