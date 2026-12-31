@@ -1,0 +1,31 @@
+name: Temporary Dart format diagnostics
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    if: github.head_ref == 'fix/critical-app-integrations' || github.head_ref == 'work/issue-10-persistent-local-library'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out PR head
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.4
+          channel: stable
+      - name: Install packages
+        run: flutter pub get
+      - name: Print formatter diff
+        run: |
+          dart format lib test
+          git diff -- lib/studio/studio_controller.dart lib/studio/studio_shell.dart test/github_api_service_test.dart lib/studio/studio_pages.dart
