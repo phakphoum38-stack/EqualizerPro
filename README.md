@@ -16,7 +16,7 @@ Equalizer Pro is a responsive Flutter audio workspace for web, mobile, and deskt
 - Save YouTube links in named playlists and open them in the official YouTube / YouTube Music app; YouTube audio is not downloaded or processed by local DSP.
 - Keep EQ and effect settings saved locally between launches.
 
-Imported audio stays on the device and is not uploaded. The local audio library is currently session-only in this PR; saved EQ settings, custom EQ presets and YouTube link playlists persist locally. Persistent local audio storage is tracked separately in PR #10. The EQ guide is rule-based and offline; a connected AI provider is not configured. The GitHub PR workspace is read-only, uses a temporary token only to read open PRs, and does not push code. The token is cleared when the screen is disposed. Pull Request details open in the official GitHub website.
+Imported audio stays on the device and is not uploaded. The local audio library persists imported audio bytes and metadata in app-private storage, restores saved tracks on launch, and supports reorder and removal. YouTube link playlists store URLs and metadata only and open through the official YouTube app or website; they are not downloaded or sent through local DSP. The EQ guide is rule-based and offline; a connected AI provider is not configured. The GitHub PR workspace is read-only, uses a temporary token only to read open PRs, and does not push code. The token is cleared when the screen is disposed. Pull Request details open in the official GitHub website.
 
 ## YouTube and Google sign-in
 
