@@ -17,10 +17,7 @@ void main() {
           '/repos/phakphum12345/EqualizerPro-player/pulls',
         );
         expect(request.url.queryParameters['state'], 'open');
-        expect(
-          request.headers['Authorization'],
-          'Bearer temporary-test-token',
-        );
+        expect(request.headers['Authorization'], 'Bearer temporary-test-token');
         return http.Response(
           jsonEncode([
             {
@@ -28,7 +25,7 @@ void main() {
               'title': 'Example PR',
               'head': {'ref': 'feature/example'},
               'base': {'ref': 'main'},
-            }
+            },
           ]),
           200,
         );
