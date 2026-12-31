@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../audio/dsp_parameter_mapper.dart';
 import 'studio_models.dart';
 
 class StudioController extends ChangeNotifier {
@@ -260,12 +261,12 @@ class StudioController extends ChangeNotifier {
     if (!bass.isActive) bass.activate();
     bass
       ..wet.value = bassBoost
-      ..boost.value = 1 + bassBoost * 6;
+      ..boost.value = DspParameterMapper.bassBoostMultiplier(bassBoost);
 
     final space = _engine.filters.freeverbFilter;
     if (!space.isActive) space.activate();
     space
-      ..wet.value = spatialAudio * 0.42
+      ..wet.value = DspParameterMapper.reverbWet(spatialAudio)
       ..roomSize.value = 0.2 + spatialAudio * 0.75
       ..damp.value = 0.28 + spatialAudio * 0.5
       ..width.value = stereoWidth;
@@ -303,10 +304,8 @@ class StudioController extends ChangeNotifier {
     final equalizer = _engine.filters.parametricEqFilter;
     for (final band in bands) {
       final engineIndex = _bandIndex(band);
-      equalizer.bandGain(engineIndex).value = math
-          .pow(10, band.gain / 20)
-          .toDouble()
-          .clamp(0, 4);
+      equalizer.bandGain(engineIndex).value =
+          DspParameterMapper.equalizerLinearGain(band.gain);
     }
   }
 
@@ -709,7 +708,9 @@ class StudioController extends ChangeNotifier {
 
   void setOutputGain(double value) {
     outputGain = value;
-    _runDsp(() => _engine.setGlobalVolume(value));
+    _runDsp(
+      () => _engine.setGlobalVolume(DspParameterMapper.outputGain(value)),
+    );
     notifyListeners();
     unawaited(_persistSettings());
   }
