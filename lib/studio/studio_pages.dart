@@ -605,7 +605,7 @@ class EqualizerPanel extends StatelessWidget {
       ),
     );
     textController.dispose();
-    if (result != null) studio.saveCustomPreset(result);
+    if (result != null) await studio.saveCustomPreset(result);
   }
 }
 
