@@ -1,0 +1,130 @@
+name: iOS Native CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_name:
+        description: App version
+        required: true
+        default: "1.2.0"
+      build_number:
+        description: Build number
+        required: true
+        default: "3"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: equalizer-pro-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.44.4
+  BUILD_NAME: ${{ github.event.inputs.build_name || '1.2.0' }}
+  BUILD_NUMBER: ${{ github.event.inputs.build_number || '3' }}
+
+jobs:
+  ios:
+    name: Build unsigned iOS IPA
+    # Native iOS packaging is post-merge/manual validation, not a PR merge gate.
+    if: github.event_name != 'pull_request'
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '16.2'
+
+      - name: Report native toolchain
+        run: |
+          xcodebuild -version
+          flutter --version
+
+      - name: Prepare iOS toolchain
+        shell: bash
+        run: |
+          flutter config --enable-swift-package-manager
+          brew list cmake >/dev/null 2>&1 || brew install cmake
+          flutter pub get
+
+      - name: Generate simulator configuration
+        run: flutter build ios --simulator --debug
+
+      - name: Run native simulator tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          UDID="$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')"
+          test -n "$UDID" && test "$UDID" != "null"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug -destination "platform=iOS Simulator,id=$UDID" -resultBundlePath "$RUNNER_TEMP/ios-tests.xcresult"
+
+      - name: Upload simulator test evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-native-test-evidence
+          path: ${{ runner.temp }}/ios-tests.xcresult
+          if-no-files-found: warn
+
+      - name: Build unsigned iOS app
+        run: >-
+          flutter build ios
+          --release
+          --no-codesign
+          --build-name="$BUILD_NAME"
+          --build-number="$BUILD_NUMBER"
+
+      - name: Package unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_PATH="build/ios/iphoneos/Runner.app"
+          IPA_NAME="equalizer-pro-ios-${BUILD_NAME}-${BUILD_NUMBER}-unsigned.ipa"
+          test -d "$APP_PATH"
+          mkdir -p packaging/Payload
+          ditto "$APP_PATH" packaging/Payload/Runner.app
+          (
+            cd packaging
+            /usr/bin/zip -qry -y "$IPA_NAME" Payload
+            shasum -a 256 "$IPA_NAME" > "$IPA_NAME.sha256"
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/Runner.app/Info.plist
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/Runner.app/Info.plist
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/Runner.app/Info.plist
+          )
+
+      - name: Verify IPA and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd packaging
+          unzip -t *.ipa
+          shasum -a 256 -c *.sha256
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: equalizer-pro-ios-${{ env.BUILD_NAME }}-${{ env.BUILD_NUMBER }}
+          path: |
+            packaging/*.ipa
+            packaging/*.sha256
+          if-no-files-found: error
+          retention-days: 30

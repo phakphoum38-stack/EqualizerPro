@@ -107,7 +107,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('EQ quick guide'), findsOneWidget);
-    expect(find.textContaining('ยังไม่ได้เชื่อมต่อ AI provider'), findsOneWidget);
+    expect(
+      find.textContaining('ยังไม่ได้เชื่อมต่อ AI provider'),
+      findsOneWidget,
+    );
 
     await tester.enterText(find.byType(TextField), 'อยากได้เบสแน่น');
     await tester.tap(find.byIcon(Icons.send));

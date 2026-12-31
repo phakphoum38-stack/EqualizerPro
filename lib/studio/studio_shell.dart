@@ -245,13 +245,16 @@ class _TopBar extends StatelessWidget {
                   page = const HelpPage();
                   break;
               }
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => page),
-              );
+              Navigator.of(
+                context,
+              ).push(MaterialPageRoute<void>(builder: (_) => page));
             },
             itemBuilder: (_) => const [
               PopupMenuItem(value: 'assistant', child: Text('EQ Assistant')),
-              PopupMenuItem(value: 'writer', child: Text('GitHub PR Workspace')),
+              PopupMenuItem(
+                value: 'writer',
+                child: Text('GitHub PR Workspace'),
+              ),
               PopupMenuItem(value: 'help', child: Text('Help')),
             ],
           ),
