@@ -1,0 +1,23 @@
+name: Actions startup probe
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  startup-probe:
+    name: Confirm GitHub Actions can create a runner job
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Report runner startup
+        run: |
+          echo "GitHub Actions runner started successfully."
+          echo "Event: ${{ github.event_name }}"
+          echo "Commit: ${{ github.sha }}"
