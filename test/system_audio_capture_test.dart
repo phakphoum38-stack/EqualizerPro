@@ -66,7 +66,7 @@ void main() {
       expect(result['captureStarted'], isFalse);
     });
 
-    test('forwards explicit Android consent request to native bridge', () async {
+    test('forwards Android consent request to native bridge', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
