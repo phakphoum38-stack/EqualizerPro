@@ -12,3 +12,7 @@ No production endpoint is configured by this change. Until the project owner dep
 ## Security and release boundary
 
 The Flutter client accepts only an HTTPS project proxy URL (localhost HTTP is development-only). Provider credentials remain server-side; do not add API keys to Dart defines, app assets, logs, or mobile binaries. A configured endpoint is not evidence that a production proxy has been deployed or that a live model request has been verified.
+
+## Production acceptance
+
+The deployed proxy must enforce provider allowlists, request-size limits, authentication, rate limits and server-side secret storage. A URL configured in the app is not proof that these server controls or a live provider connection are deployed.
