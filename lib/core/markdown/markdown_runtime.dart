@@ -1,16 +1,36 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class EqMarkdownSanitizer {
+  static const maxInputLength = 100000;
+
   static String sanitize(String raw) {
-    var t = raw;
-    if (t.length > 150000) t = t.substring(0, 150000);
-    t = t.replaceAll(RegExp(r'<script[^>]*>.*?</script>', caseSensitive: false, dotAll: true), '');
-    t = t.replaceAll(RegExp(r'<iframe[^>]*>.*?</iframe>', caseSensitive: false, dotAll: true), '');
-    t = t.replaceAll(RegExp(r'<form[^>]*>.*?</form>', caseSensitive: false, dotAll: true), '');
-    return t;
+    var text = raw.length > maxInputLength
+        ? raw.substring(0, maxInputLength)
+        : raw;
+
+    // Remove active-content blocks, including malformed or unclosed elements.
+    text = text.replaceAll(
+      RegExp(
+        r'<\s*(script|style|iframe|object|embed|svg|math)\b[^>]*>[\s\S]*?(?:<\s*/\s*\1\s*>|$)',
+        caseSensitive: false,
+      ),
+      '',
+    );
+
+    // Raw HTML is not part of this Markdown feature. Strip remaining tags so
+    // event-handler attributes and malformed HTML cannot reach the renderer.
+    return text.replaceAll(RegExp(r'<[^>]*>'), '');
+  }
+
+  static bool isAllowedLink(String href) {
+    final uri = Uri.tryParse(href.trim());
+    if (uri == null) return false;
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme == 'https' || scheme == 'http') return uri.host.isNotEmpty;
+    return scheme == 'mailto' && uri.path.isNotEmpty;
   }
 }
 
@@ -24,10 +44,17 @@ class EqMarkdownViewer extends StatelessWidget {
       data: EqMarkdownSanitizer.sanitize(data),
       selectable: true,
       styleSheet: MarkdownStyleSheet(
-        h1: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: Color(0xFFC8FF3D)),
+        h1: const TextStyle(
+          fontSize: 26,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFFC8FF3D),
+        ),
         h2: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
         p: const TextStyle(height: 1.6, color: Colors.white, fontSize: 14.5),
-        code: const TextStyle(fontFamily: 'monospace', backgroundColor: Color(0xFF1E1E1E)),
+        code: const TextStyle(
+          fontFamily: 'monospace',
+          backgroundColor: Color(0xFF1E1E1E),
+        ),
         codeblockDecoration: BoxDecoration(
           color: const Color(0xFF1A1F2A),
           borderRadius: BorderRadius.circular(10),
@@ -36,9 +63,9 @@ class EqMarkdownViewer extends StatelessWidget {
         codeblockPadding: const EdgeInsets.all(14),
       ),
       onTapLink: (text, href, title) async {
-        if (href == null) return;
-        final uri = Uri.tryParse(href);
-        if (uri != null && await canLaunchUrl(uri)) {
+        if (href == null || !EqMarkdownSanitizer.isAllowedLink(href)) return;
+        final uri = Uri.parse(href.trim());
+        if (await canLaunchUrl(uri)) {
           await launchUrl(uri, mode: LaunchMode.externalApplication);
         }
       },
@@ -51,8 +78,12 @@ class EqMarkdownViewer extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             child: CachedNetworkImage(
               imageUrl: url,
-              placeholder: (c, u) => const SizedBox(height: 80, child: Center(child: CircularProgressIndicator())),
-              errorWidget: (c, u, e) => const Icon(Icons.broken_image),
+              placeholder: (context, url) => const SizedBox(
+                height: 80,
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              errorWidget: (context, url, error) =>
+                  const Icon(Icons.broken_image),
             ),
           ),
         );
