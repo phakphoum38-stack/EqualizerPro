@@ -22,6 +22,20 @@ void main() {
       expect(capability.readyForCapture, isFalse);
     });
 
+    test('reports ready only after consented capture actually starts', () {
+      final capability = SystemAudioCaptureCapability.fromMap({
+        'apiSupported': true,
+        'androidSdk': 35,
+        'minimumSdk': 29,
+        'requiresMediaProjectionConsent': true,
+        'captureStarted': true,
+        'status': 'capturing',
+      });
+      expect(capability.apiSupported, isTrue);
+      expect(capability.captureStarted, isTrue);
+      expect(capability.readyForCapture, isTrue);
+    });
+
     test('reports old Android as unsupported', () {
       final capability = SystemAudioCaptureCapability.fromMap({
         'apiSupported': false,
