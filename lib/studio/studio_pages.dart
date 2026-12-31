@@ -39,6 +39,8 @@ class StudioPage extends StatelessWidget {
                       ],
                     ),
                   const SizedBox(height: 16),
+                  const LibraryPanel(),
+                  const SizedBox(height: 16),
                   const EqualizerPanel(),
                 ],
               ),
@@ -137,7 +139,8 @@ class PlayerPanel extends StatelessWidget {
                                 Text(
                                   track == null
                                       ? 'Your music stays private on this device'
-                                      : '${track.extension} • ${track.displaySize} • Local session',
+                                      : '${track.extension} • ${track.displaySize} • '
+                                            '${track.id != null ? 'Saved on this device' : 'Local session'}',
                                   style: TextStyle(
                                     color: Colors.white.withValues(alpha: 0.48),
                                     fontSize: 12.5,
@@ -637,7 +640,8 @@ class PresetsPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'Choose a profile, then return to Studio to fine-tune every band.',
+                        'Choose a profile, then return to Studio to '
+                        'fine-tune every band.',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.48),
                         ),
@@ -1324,4 +1328,94 @@ String formatDuration(Duration duration) {
     return '${duration.inHours}:$minutes:$seconds';
   }
   return '$minutes:$seconds';
+}
+
+class LibraryPanel extends StatelessWidget {
+  const LibraryPanel({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<StudioController>();
+    return GlassPanel(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'YOUR LOCAL LIBRARY',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+              ),
+              Text(
+                '${controller.tracks.length} tracks',
+                style: const TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Import multiple audio files',
+                onPressed: () => controller.pickAudioFiles(multiple: true),
+                icon: const Icon(Icons.library_add),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (controller.tracks.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 18),
+              child: Text(
+                'Your imported audio files will be saved privately '
+                'on this device.',
+              ),
+            )
+          else
+            ReorderableListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: controller.tracks.length,
+              onReorderItem: (oldIndex, newIndex) {
+                controller.reorderTracks(oldIndex, newIndex);
+              },
+              itemBuilder: (context, index) {
+                final track = controller.tracks[index];
+                final selected = controller.currentTrackIndex == index;
+                return ListTile(
+                  key: ValueKey(track.id ?? '${track.name}-$index'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    track.isAvailable ? Icons.music_note : Icons.cloud_off,
+                    color: selected ? const Color(0xFFC8FF3D) : Colors.white54,
+                  ),
+                  title: Text(
+                    track.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    track.isAvailable
+                        ? '${track.extension} • ${track.displaySize} • '
+                              'Saved on this device'
+                        : '${track.extension} • File unavailable — '
+                              're-import required',
+                  ),
+                  onTap: track.isAvailable
+                      ? () => controller.playTrack(index)
+                      : null,
+                  trailing: IconButton(
+                    tooltip: 'Remove from library',
+                    onPressed: () => controller.removeTrack(index),
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
 }
