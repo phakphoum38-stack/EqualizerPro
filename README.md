@@ -191,3 +191,21 @@ gh workflow run build-ios.yml -f build_name=1.2.0 -f build_number=3
 The app uses `flutter_soloud` for low-latency playback, its 10-band parametric EQ and global DSP filters, and `audio_session` for mobile audio focus. It uses `desktop_drop` for drag-and-drop input, `file_picker` for browsing, `provider` for state, and `shared_preferences` for local settings. The live waveform comes from the audio engine's playback samples. No remote service is required and audio never leaves the device.
 
 Preset and navigation regression coverage includes restoring custom presets after controller recreation and returning from Help and GitHub PR Workspace to Studio on narrow and desktop layouts.
+
+## YouTube link playlists
+
+Playlists store validated YouTube video links and metadata only. Opening an entry launches the official YouTube app or website; EqualizerPro does not download, extract, cache, or export YouTube audio. The local EQ/DSP chain processes imported audio files, not playback from other apps.
+
+Playlist entries are validated as YouTube video links and are stored as links/metadata only. They do not become local audio files and cannot be sent through the local EQ playback path.
+
+Persistent native library hardening also rejects malformed filenames before deriving metadata and repairs missing/corrupt duplicate files when the user re-imports the original audio. Browser persistence is handled separately by PR #11.
+
+
+## Local audio library
+
+On supported native platforms, imported audio is stored in app-private storage and verified with SHA-256 when restored. Browser storage is provided separately by the IndexedDB adapter in PR #11.
+
+Identical imports are deduplicated by SHA-256. If the stored bytes are missing or fail verification, re-importing the original file repairs the app-private copy.
+The native library is device-local; it is not a cloud backup or cross-device sync service.
+
+The local library records file metadata and a SHA-256 digest, checks stored bytes on restore, and marks missing or modified files unavailable instead of silently playing corrupted content.
