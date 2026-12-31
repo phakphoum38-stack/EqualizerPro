@@ -17,7 +17,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Help opens and returns to Studio on a narrow mobile layout', (tester) async {
+  testWidgets(
+    'Help opens and returns to Studio on a narrow mobile layout',
+    (tester) async {
     await openMoreTools(tester, const Size(390, 844));
     await tester.tap(find.text('Help'));
     await tester.pumpAndSettle();
@@ -30,7 +32,9 @@ void main() {
     tester.view.resetDevicePixelRatio();
   });
 
-  testWidgets('GitHub PR Workspace opens and returns on a desktop layout', (tester) async {
+  testWidgets(
+    'GitHub PR Workspace opens and returns on a desktop layout',
+    (tester) async {
     await openMoreTools(tester, const Size(1440, 1000));
     await tester.tap(find.text('GitHub PR Workspace'));
     await tester.pumpAndSettle();
