@@ -37,11 +37,11 @@ class SystemAudioCaptureCapability {
 }
 
 class SystemAudioCapture {
-  static const MethodChannel _channel = MethodChannel(
+  static const EventChannel _events = EventChannel(\n    'equalizer_pro/audio_capture_events',\n  );\n  static const MethodChannel _channel = MethodChannel(
     'equalizer_pro/audio_capture',
   );
 
-  Future<SystemAudioCaptureCapability> getCapability() async {
+  Stream<Object?> get events => _events.receiveBroadcastStream();\n\n  Future<Map<Object?, Object?>> requestCapture() async {\n    if (defaultTargetPlatform != TargetPlatform.android) {\n      return const {'status': 'android_only', 'captureStarted': false};\n    }\n    return await _channel.invokeMapMethod<Object?, Object?>('requestCapture') ??\n        const {'status': 'unknown', 'captureStarted': false};\n  }\n\n  Future<Map<Object?, Object?>> stopCapture() async {\n    if (defaultTargetPlatform != TargetPlatform.android) {\n      return const {'status': 'android_only', 'captureStarted': false};\n    }\n    return await _channel.invokeMapMethod<Object?, Object?>('stopCapture') ??\n        const {'status': 'unknown', 'captureStarted': false};\n  }\n\n  Future<SystemAudioCaptureCapability> getCapability() async {
     if (defaultTargetPlatform != TargetPlatform.android) {
       return const SystemAudioCaptureCapability(
         apiSupported: false,
