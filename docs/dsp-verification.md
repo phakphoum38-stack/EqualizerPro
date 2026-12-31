@@ -13,3 +13,7 @@ The mapper is now used by the controller for the local SoLoud EQ, bass, reverb, 
 | Compressor, limiter, waveshaper | Existing SoLoud filter parameters | Requires engine/device integration test |
 
 A signal-level integration test and physical Android/iOS playback verification remain required. Parameter conversion tests are not evidence of system-wide EQ or YouTube audio processing. The helper is intentionally limited to local SoLoud controls. before claiming end-to-end DSP acceptance. YouTube playback remains external and is not processed by this engine.
+
+## Evidence boundary
+
+The parameter-mapper unit tests verify deterministic value conversion and safe bounds. They do not prove audible output on every device, Bluetooth route, sample rate, or audio interruption path. Physical Android and iPhone listening/session checks remain release validation items.
