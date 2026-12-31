@@ -153,6 +153,7 @@ class AudioCaptureForegroundService : Service() {
 
         readerThread = Thread({
             val buffer = ByteArray(4096)
+            var readFailure: String? = null
             while (running) {
                 val count = audioRecord.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
                 if (count > 0) {
@@ -162,11 +163,18 @@ class AudioCaptureForegroundService : Service() {
                         pcmQueue.offer(chunk)
                     }
                 } else if (count < 0) {
-                    AudioCaptureEvents.emitState("error", "AudioRecord read failed: $count")
+                    readFailure = "AudioRecord read failed: $count"
                     break
                 }
             }
-            running = false
+            val failure = readFailure
+            if (failure != null) {
+                Handler(Looper.getMainLooper()).post {
+                    AudioCaptureEvents.emitState("error", failure)
+                    stopCapture("error")
+                    stopSelf()
+                }
+            }
         }, "EqualizerPro-PcmCapture").apply { start() }
     }
 
