@@ -32,3 +32,7 @@ The controller configures `AudioSessionConfiguration.music()`, activates the aud
 - Route and interruption recovery: pass / fail
 - Resource cleanup: pass / fail
 - Notes / reproduction:
+
+## Platform limitation and evidence
+
+iOS validation covers EqualizerPro's own local playback session, interruptions, route changes, backgrounding and cleanup. It must not claim system-wide EQ for YouTube, Spotify, or other apps. Simulator results do not replace physical iPhone and Bluetooth-route validation.
