@@ -34,3 +34,7 @@ The existing Flutter audio path uses SoLoud to decode and process imported files
 ## Capability probe boundary
 
 The current probe reports Android API-level support only. It does not request MediaProjection consent, start a capture session, receive PCM, or apply EqualizerPro DSP to another app's audio. UI and release notes must keep this distinction explicit.
+
+## User-visible status rule
+
+Show separate states for platform capability, user consent and active capture. Never label a successful capability probe as recording or EQ processing; no captured PCM or DSP integration is included in this probe-only change.
