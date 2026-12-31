@@ -48,7 +48,7 @@ class _AiAssistantTabState extends State<AiAssistantTab> {
   void dispose() {
     _controller.dispose();
     if (_ownsProvider && _provider is HttpAiProvider) {
-      (_provider as HttpAiProvider).close();
+      _provider.close();
     }
     super.dispose();
   }
