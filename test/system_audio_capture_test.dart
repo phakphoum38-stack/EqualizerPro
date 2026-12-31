@@ -15,7 +15,7 @@ void main() {
         'requiresMediaProjectionConsent': true,
         'captureStarted': false,
         'status': 'consent_required',
-      });
+          });
       expect(capability.apiSupported, isTrue);
       expect(capability.requiresMediaProjectionConsent, isTrue);
       expect(capability.captureStarted, isFalse);
@@ -70,11 +70,11 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
-        expect(call.method, 'requestCapture');
-        return {
-          'status': 'consent_granted_starting',
-          'captureStarted': false,
-        };
+            expect(call.method, 'requestCapture');
+            return {
+              'status': 'consent_granted_starting',
+              'captureStarted': false,
+            };
       });
 
       final result = await SystemAudioCapture().requestCapture();
