@@ -14,7 +14,7 @@ class EqMarkdownSanitizer {
     // Remove active-content blocks, including malformed or unclosed elements.
     text = text.replaceAll(
       RegExp(
-        r'<\\s*(script|style|iframe|object|embed|svg|math)\\b[^>]*>[\\s\\S]*?(?:<\\s*/\\s*\\1\\s*>|$)',
+        r'<\s*(script|style|iframe|object|embed|svg|math)\b[^>]*>[\s\S]*?(?:<\s*/\s*\1\s*>|$)',
         caseSensitive: false,
       ),
       '',
