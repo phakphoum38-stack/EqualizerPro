@@ -55,7 +55,10 @@ class EqMarkdownViewer extends StatelessWidget {
       onTapLink: (text, href, title) async {
         if (href == null) return;
         final uri = Uri.tryParse(href);
-        if (uri != null && await canLaunchUrl(uri)) {
+        if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
+          return;
+        }
+        if (await canLaunchUrl(uri)) {
           await launchUrl(uri, mode: LaunchMode.externalApplication);
         }
       },
