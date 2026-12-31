@@ -63,6 +63,9 @@ jobs:
       - name: Install packages
         run: flutter pub get
 
+      - name: Diagnose local library UI formatting
+        run: dart format --output=show lib/studio/studio_pages.dart
+
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed lib test
 
