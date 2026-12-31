@@ -17,3 +17,7 @@ A signal-level integration test and physical Android/iOS playback verification r
 ## Evidence boundary
 
 The parameter-mapper unit tests verify deterministic value conversion and safe bounds. They do not prove audible output on every device, Bluetooth route, sample rate, or audio interruption path. Physical Android and iPhone listening/session checks remain release validation items.
+
+## Regression acceptance
+
+Run the deterministic mapper and controller tests on every change to DSP parameters. Keep clipping prevention and output headroom checks in the test suite; confirm audible behavior separately on physical devices and routes.
