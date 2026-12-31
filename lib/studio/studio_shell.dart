@@ -251,7 +251,10 @@ class _TopBar extends StatelessWidget {
             },
             itemBuilder: (_) => const [
               PopupMenuItem(value: 'assistant', child: Text('EQ Assistant')),
-              PopupMenuItem(value: 'writer', child: Text('GitHub PR Workspace')),
+              PopupMenuItem(
+                value: 'writer',
+                child: Text('GitHub PR Workspace'),
+              ),
               PopupMenuItem(value: 'help', child: Text('Help')),
             ],
           ),
