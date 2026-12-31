@@ -63,9 +63,6 @@ jobs:
       - name: Install packages
         run: flutter pub get
 
-      - name: Diagnose capture test formatting
-        run: dart format --output=show test/system_audio_capture_test.dart
-
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed lib test
 
@@ -97,6 +94,25 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+
+      - name: Install Android NDK with retry
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?ANDROID_HOME is required}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f | sort | tail -n 1)"
+          fi
+          test -x "$SDKMANAGER"
+          for attempt in 1 2 3; do
+            if "$SDKMANAGER" --install "ndk;28.2.13676358"; then
+              break
+            fi
+            rm -rf "$SDK_ROOT/ndk/28.2.13676358"
+            sleep "$((attempt * 10))"
+          done
+          test -d "$SDK_ROOT/ndk/28.2.13676358"
 
       - name: Install packages
         run: flutter pub get
@@ -263,117 +279,3 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  macos:
-    name: Build macOS
-    # Native Apple builds run post-merge/manual; they are not PR merge gates.
-    if: github.event_name != 'pull_request'
-    needs: validate
-    runs-on: macos-15
-    timeout-minutes: 60
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-
-      - name: Prepare macOS toolchain
-        shell: bash
-        run: |
-          flutter config --enable-swift-package-manager
-          brew list cmake >/dev/null 2>&1 || brew install cmake
-          flutter pub get
-
-      - name: Build macOS release
-        run: flutter build macos --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
-
-      - name: Package macOS artifact
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p packaging
-          APP_PATH="$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)"
-          test -n "$APP_PATH"
-          ARCHIVE="equalizer-pro-macos-${BUILD_NAME}-${BUILD_NUMBER}.zip"
-          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "packaging/$ARCHIVE"
-          (
-            cd packaging
-            shasum -a 256 "$ARCHIVE" > "$ARCHIVE.sha256"
-          )
-
-      - name: Upload macOS package
-        uses: actions/upload-artifact@v7
-        with:
-          name: equalizer-pro-macos-${{ env.BUILD_NAME }}-${{ env.BUILD_NUMBER }}
-          path: packaging/*
-          if-no-files-found: error
-          retention-days: 30
-
-  ios:
-    name: Build unsigned iOS IPA
-    # Native Apple builds run post-merge/manual; they are not PR merge gates.
-    if: github.event_name != 'pull_request'
-    needs: validate
-    runs-on: macos-15
-    timeout-minutes: 60
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-
-      - name: Prepare iOS toolchain
-        shell: bash
-        run: |
-          flutter config --enable-swift-package-manager
-          brew list cmake >/dev/null 2>&1 || brew install cmake
-          flutter pub get
-
-      - name: Build unsigned iOS app
-        run: >-
-          flutter build ios
-          --release
-          --no-codesign
-          --build-name="$BUILD_NAME"
-          --build-number="$BUILD_NUMBER"
-
-      - name: Package unsigned IPA
-        shell: bash
-        run: |
-          set -euo pipefail
-          APP_PATH="build/ios/iphoneos/Runner.app"
-          IPA_NAME="equalizer-pro-ios-${BUILD_NAME}-${BUILD_NUMBER}-unsigned.ipa"
-          test -d "$APP_PATH"
-          mkdir -p packaging/Payload
-          ditto "$APP_PATH" packaging/Payload/Runner.app
-          (
-            cd packaging
-            /usr/bin/zip -qry -y "$IPA_NAME" Payload
-            shasum -a 256 "$IPA_NAME" > "$IPA_NAME.sha256"
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/Runner.app/Info.plist
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/Runner.app/Info.plist
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/Runner.app/Info.plist
-          )
-
-      - name: Upload unsigned IPA
-        uses: actions/upload-artifact@v7
-        with:
-          name: equalizer-pro-ios-${{ env.BUILD_NAME }}-${{ env.BUILD_NUMBER }}
-          path: |
-            packaging/*.ipa
-            packaging/*.sha256
-          if-no-files-found: error
-          retention-days: 30
