@@ -23,6 +23,10 @@ Record the exact iPhone model, iOS version, app build SHA and audio route for ev
 
 The controller configures `AudioSessionConfiguration.music()`, activates the audio session, initializes SoLoud, configures the DSP chain and listens for interruption and becoming-noisy events. This checklist is a required physical-device acceptance gate; source inspection and simulator builds alone do not prove audible EQ behavior.
 
+## CI workflow boundary
+
+Flutter PR validation runs the cross-platform analysis, tests and non-Apple builds. Native iOS and macOS packaging is handled by the dedicated post-merge/manual workflows; a skipped native job on a pull request is not physical-device acceptance evidence.
+
 ## Result template
 
 - Device / iOS:
