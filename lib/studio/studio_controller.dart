@@ -12,6 +12,7 @@ import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../audio/dsp_parameter_mapper.dart';
+import '../audio/live_eq.dart';
 import '../audio/system_audio_eq_bridge.dart';
 import '../library/local_audio_library.dart';
 import 'studio_audio_handler.dart';
@@ -80,7 +81,7 @@ class StudioController extends ChangeNotifier {
   String _globalFallbackPresetName = 'Signature';
 
   String systemAudioEqStatus = 'idle';
-  bool get isSystemAudioEqRunning => _systemAudioEqBridge?.isRunning ?? false;
+  bool get isSystemAudioEqRunning => WebLiveEq.running || (_systemAudioEqBridge?.isRunning ?? false);
 
   SoLoud get _engine => _engineInstance ??= SoLoud.instance;
 
@@ -444,6 +445,7 @@ class StudioController extends ChangeNotifier {
   }
 
   void _applyEqualizerBands() {
+    WebLiveEq.setGains(_gainsInFrequencyOrder());
     if (!isEngineReady && !_engine.isInitialized) return;
     final equalizer = _engine.filters.parametricEqFilter;
     for (final band in bands) {
@@ -836,8 +838,19 @@ class StudioController extends ChangeNotifier {
   /// Starts best-effort Android playback capture and routes permitted PCM
   /// through this controller's already-configured SoLoud DSP engine.
   Future<void> startSystemAudioEq() async {
-    if (!audioEnabled || !isEngineReady) {
+    if (!kIsWeb && (!audioEnabled || !isEngineReady)) {
       _setMessage('The DSP audio engine is not ready on this device.', true);
+      return;
+    }
+    if (kIsWeb) {
+      try {
+        await WebLiveEq.start(_gainsInFrequencyOrder());
+        systemAudioEqStatus = 'live';
+      } catch (error) {
+        systemAudioEqStatus = 'error';
+        _setMessage('Tab audio EQ could not start: $error', true);
+      }
+      notifyListeners();
       return;
     }
     if (defaultTargetPlatform != TargetPlatform.android) {
@@ -864,6 +877,7 @@ class StudioController extends ChangeNotifier {
   }
 
   Future<void> stopSystemAudioEq() async {
+    WebLiveEq.stop();
     final bridge = _systemAudioEqBridge;
     if (bridge == null) return;
     await bridge.stop();
