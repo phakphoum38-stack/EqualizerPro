@@ -476,13 +476,3 @@ class _UnifiedPlaylistPanelState extends State<UnifiedPlaylistPanel> {
   }
   // dart format on
 }
-
-                },
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-  // dart format on
-}
