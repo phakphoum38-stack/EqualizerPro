@@ -19,14 +19,17 @@ class YoutubeChannelPanel extends StatefulWidget {
 }
 
 class _State extends State<YoutubeChannelPanel> {
+  String? get _googleClientId {
+    if (kIsWeb) return _webClientId;
+    if (defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS) {
+      return _iosClientId;
+    }
+    return null;
+  }
+
   final _signIn = GoogleSignIn(
-    clientId: kIsWeb
-        ? _webClientId
-        : (!kIsWeb &&
-              (defaultTargetPlatform == TargetPlatform.iOS ||
-                  defaultTargetPlatform == TargetPlatform.macOS))
-        ? _iosClientId
-        : null,
+    clientId: _googleClientId,
     serverClientId: kIsWeb ? null : _webClientId,
     scopes: const ['https://www.googleapis.com/auth/youtube.readonly'],
   );
@@ -137,7 +140,8 @@ class _State extends State<YoutubeChannelPanel> {
             const SizedBox(height: 6),
             Text(
               _channelTitle == null
-                  ? 'Connect your Google account to list videos from your own channel.'
+                  ? 'Connect your Google account to list videos '
+                      'from your own channel.'
                   : 'Connected: $_channelTitle',
             ),
             const SizedBox(height: 12),
