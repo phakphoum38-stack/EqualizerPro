@@ -14,6 +14,7 @@ class UnifiedPlaylistEntry {
     required this.sourceId,
     required this.label,
     this.url,
+    this.isFavorite = false,
   });
 
   final String id;
@@ -21,6 +22,16 @@ class UnifiedPlaylistEntry {
   final String sourceId;
   final String label;
   final String? url;
+  final bool isFavorite;
+
+  UnifiedPlaylistEntry copyWith({bool? isFavorite}) => UnifiedPlaylistEntry(
+    id: id,
+    source: source,
+    sourceId: sourceId,
+    label: label,
+    url: url,
+    isFavorite: isFavorite ?? this.isFavorite,
+  );
 
   factory UnifiedPlaylistEntry.fromJson(Map<String, dynamic> json) {
     final source = PlaylistSource.values.byName(json['source'] as String);
@@ -38,6 +49,7 @@ class UnifiedPlaylistEntry {
         sourceId: link.videoId,
         label: label,
         url: link.canonicalUrl,
+        isFavorite: json['isFavorite'] as bool? ?? false,
       );
     }
     if (sourceId.trim().isEmpty || url != null) {
@@ -48,6 +60,7 @@ class UnifiedPlaylistEntry {
       source: source,
       sourceId: sourceId,
       label: label,
+      isFavorite: json['isFavorite'] as bool? ?? false,
     );
   }
 
@@ -57,6 +70,7 @@ class UnifiedPlaylistEntry {
     'sourceId': sourceId,
     'label': label,
     if (url != null) 'url': url,
+    'isFavorite': isFavorite,
   };
 }
 
@@ -239,6 +253,29 @@ class UnifiedPlaylistStore {
                 ),
         )
         .toList();
+    await _save(updated);
+    return updated;
+  }
+
+  Future<List<UnifiedPlaylist>> toggleFavorite(
+    String playlistId,
+    String entryId,
+  ) async {
+    final current = load();
+    var found = false;
+    final updated = current.map((playlist) {
+      if (playlist.id != playlistId) return playlist;
+      return playlist.copyWith(
+        entries: playlist.entries.map((entry) {
+          if (entry.id != entryId) return entry;
+          found = true;
+          return entry.copyWith(isFavorite: !entry.isFavorite);
+        }).toList(),
+      );
+    }).toList();
+    if (!current.any((playlist) => playlist.id == playlistId) || !found) {
+      throw StateError('Playlist entry not found.');
+    }
     await _save(updated);
     return updated;
   }

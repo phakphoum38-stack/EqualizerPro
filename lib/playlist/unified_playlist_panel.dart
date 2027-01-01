@@ -7,6 +7,8 @@ import '../library/local_audio_library.dart';
 import '../studio/studio_controller.dart';
 import 'unified_playlist_store.dart';
 
+enum _PlaylistFilter { all, songs, videos, favorites }
+
 /// A single ordered queue for local audio references and YouTube URLs.
 class UnifiedPlaylistPanel extends StatefulWidget {
   const UnifiedPlaylistPanel({super.key});
@@ -23,6 +25,7 @@ class _UnifiedPlaylistPanelState extends State<UnifiedPlaylistPanel> {
   String? _selectedAudioId;
   String? _error;
   bool _loading = true;
+  _PlaylistFilter _filter = _PlaylistFilter.all;
 
   UnifiedPlaylist? get _selected {
     for (final playlist in _playlists) {
@@ -173,6 +176,12 @@ class _UnifiedPlaylistPanelState extends State<UnifiedPlaylistPanel> {
     await _refresh(() => _store!.addLocal(playlist.id, id));
   }
 
+  Future<void> _toggleFavorite(UnifiedPlaylistEntry entry) async {
+    final playlist = _selected;
+    if (playlist == null || _store == null) return;
+    await _refresh(() => _store!.toggleFavorite(playlist.id, entry.id));
+  }
+
   Future<void> _remove(UnifiedPlaylistEntry entry) async {
     final playlist = _selected;
     if (playlist == null || _store == null) return;
@@ -200,6 +209,26 @@ class _UnifiedPlaylistPanelState extends State<UnifiedPlaylistPanel> {
     }
   }
 
+  // dart format off
+  Widget _buildFilterChip(String label, _PlaylistFilter filter) {
+    final selected = _filter == filter;
+    return FilterChip(
+      label: Text(label),
+      selected: selected,
+      showCheckmark: false,
+      selectedColor: const Color(0xFF7C3AED),
+      backgroundColor: const Color(0xFF1C1C38),
+      labelStyle: TextStyle(
+        color: selected ? Colors.white : const Color(0xFFA1A1C0),
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      ),
+      side: BorderSide(
+        color: selected ? const Color(0xFF8B5CF6) : const Color(0xFF33334F),
+      ),
+      onSelected: (_) => setState(() => _filter = filter),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final playlist = _selected;
@@ -207,6 +236,18 @@ class _UnifiedPlaylistPanelState extends State<UnifiedPlaylistPanel> {
         .watch<StudioController>()
         .tracks
         .where((track) => track.id != null && track.isAvailable)
+        .toList(growable: false);
+
+    final visibleEntries =
+        (playlist?.entries ?? const <UnifiedPlaylistEntry>[])
+        .where((entry) {
+          return switch (_filter) {
+            _PlaylistFilter.all => true,
+            _PlaylistFilter.songs => entry.source == PlaylistSource.localAudio,
+            _PlaylistFilter.videos => entry.source == PlaylistSource.youtubeLink,
+            _PlaylistFilter.favorites => entry.isFavorite,
+          };
+        })
         .toList(growable: false);
 
     return Card(
@@ -254,6 +295,17 @@ class _UnifiedPlaylistPanelState extends State<UnifiedPlaylistPanel> {
                     setState(() => _selectedPlaylistId = value),
               ),
             const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _buildFilterChip('All', _PlaylistFilter.all),
+                _buildFilterChip('Songs', _PlaylistFilter.songs),
+                _buildFilterChip('Videos', _PlaylistFilter.videos),
+                _buildFilterChip('Favorites', _PlaylistFilter.favorites),
+              ],
+            ),
+            const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _selectedAudioId,
               decoration: const InputDecoration(labelText: 'Add local audio'),
@@ -297,44 +349,116 @@ class _UnifiedPlaylistPanelState extends State<UnifiedPlaylistPanel> {
                 ),
               ),
             const Divider(),
-            if (playlist == null || playlist.entries.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Text(
-                  'Add local tracks or YouTube links to start your queue.',
+            if (playlist == null || visibleEntries.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 22),
+                child: Column(
+                  children: [
+                    Icon(
+                      _filter == _PlaylistFilter.videos
+                          ? Icons.smart_display_outlined
+                          : _filter == _PlaylistFilter.favorites
+                          ? Icons.favorite_border_rounded
+                          : Icons.music_note_rounded,
+                      size: 38,
+                      color: const Color(0xFF8B5CF6),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      switch (_filter) {
+                        _PlaylistFilter.all => 'ยังไม่มีเพลง',
+                        _PlaylistFilter.songs => 'ยังไม่มีเพลง',
+                        _PlaylistFilter.videos => 'ยังไม่มีวิดีโอ',
+                        _PlaylistFilter.favorites => 'ยังไม่มีรายการโปรด',
+                      },
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'เพิ่มเพลงจากเครื่องหรือเพิ่มลิงก์ YouTube ได้จากด้านบน',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Color(0xFFA1A1C0), fontSize: 12),
+                    ),
+                    if (_filter != _PlaylistFilter.all)
+                      TextButton(
+                        onPressed: () =>
+                            setState(() => _filter = _PlaylistFilter.all),
+                        child: const Text('Show all items'),
+                      ),
+                  ],
                 ),
               )
             else
               ReorderableListView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                itemCount: playlist.entries.length,
+                buildDefaultDragHandles: _filter == _PlaylistFilter.all,
+                itemCount: visibleEntries.length,
                 onReorderItem: (oldIndex, newIndex) async {
+                  if (_filter != _PlaylistFilter.all) return;
                   await _refresh(
                     () => _store!.reorder(playlist.id, oldIndex, newIndex),
                   );
                 },
                 itemBuilder: (context, index) {
-                  final entry = playlist.entries[index];
+                  final entry = visibleEntries[index];
+                  final isLocal = entry.source == PlaylistSource.localAudio;
                   return ListTile(
                     key: ValueKey(entry.id),
+                    minLeadingWidth: 56,
                     contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      entry.source == PlaylistSource.localAudio
-                          ? Icons.music_note
-                          : Icons.smart_display,
+                    leading: Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: isLocal
+                            ? const Color(0xFF7C3AED).withValues(alpha: 0.18)
+                            : const Color(0xFFFF0000).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        isLocal
+                            ? Icons.music_note_rounded
+                            : Icons.smart_display_rounded,
+                        color: isLocal
+                            ? const Color(0xFF8B5CF6)
+                            : const Color(0xFFFF0000),
+                        size: 26,
+                      ),
                     ),
-                    title: Text(entry.label),
+                    title: Text(
+                      entry.label,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     subtitle: Text(
-                      entry.source == PlaylistSource.localAudio
+                      isLocal
                           ? 'Local audio · EqualizerPro DSP'
                           : 'YouTube link · external playback',
                     ),
                     onTap: () => _open(entry),
-                    trailing: IconButton(
-                      tooltip: 'Remove',
-                      onPressed: () => _remove(entry),
-                      icon: const Icon(Icons.delete_outline),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: entry.isFavorite
+                              ? 'Remove from favorites'
+                              : 'Add to favorites',
+                          onPressed: () => _toggleFavorite(entry),
+                          icon: Icon(
+                            entry.isFavorite
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            color: entry.isFavorite
+                                ? const Color(0xFFEC4899)
+                                : const Color(0xFF8E8EA8),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Remove',
+                          onPressed: () => _remove(entry),
+                          icon: const Icon(Icons.delete_outline),
+                        ),
+                      ],
                     ),
                   );
                 },
@@ -344,4 +468,5 @@ class _UnifiedPlaylistPanelState extends State<UnifiedPlaylistPanel> {
       ),
     );
   }
+  // dart format on
 }
