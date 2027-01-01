@@ -224,6 +224,22 @@ class _TopBar extends StatelessWidget {
             onPressed: controller.pickAudioFiles,
             icon: const Icon(Icons.add_rounded),
           ),
+          if (Theme.of(context).platform == TargetPlatform.android) ...[
+            const SizedBox(width: 8),
+            IconButton.filledTonal(
+              tooltip: controller.isSystemAudioEqRunning
+                  ? 'Stop external audio EQ · ${controller.systemAudioEqStatus}'
+                  : 'Capture permitted app audio for EQ',
+              onPressed: controller.isSystemAudioEqRunning
+                  ? controller.stopSystemAudioEq
+                  : controller.startSystemAudioEq,
+              icon: Icon(
+                controller.isSystemAudioEqRunning
+                    ? Icons.stop_circle_outlined
+                    : Icons.graphic_eq_rounded,
+              ),
+            ),
+          ],
           const SizedBox(width: 8),
           PopupMenuButton<String>(
             tooltip: 'More tools',

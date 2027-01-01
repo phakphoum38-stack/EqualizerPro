@@ -11,6 +11,7 @@ import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../audio/dsp_parameter_mapper.dart';
+import '../audio/system_audio_eq_bridge.dart';
 import '../library/local_audio_library.dart';
 import 'studio_models.dart';
 
@@ -43,7 +44,11 @@ class StudioController extends ChangeNotifier {
   AudioSource? _source;
   SoundHandle? _handle;
   AudioData? _audioData;
+  SystemAudioEqBridge? _systemAudioEqBridge;
   bool _disposed = false;
+
+  String systemAudioEqStatus = 'idle';
+  bool get isSystemAudioEqRunning => _systemAudioEqBridge?.isRunning ?? false;
 
   SoLoud get _engine => _engineInstance ??= SoLoud.instance;
 
@@ -622,6 +627,44 @@ class StudioController extends ChangeNotifier {
     }
   }
 
+  /// Starts best-effort Android playback capture and routes permitted PCM
+  /// through this controller's already-configured SoLoud DSP engine.
+  Future<void> startSystemAudioEq() async {
+    if (!audioEnabled || !isEngineReady) {
+      _setMessage('The DSP audio engine is not ready on this device.', true);
+      return;
+    }
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      _setMessage(
+        'System audio EQ capture is available on Android only.',
+        true,
+      );
+      return;
+    }
+    final bridge = _systemAudioEqBridge ??= SystemAudioEqBridge(
+      engine: _engine,
+      onStatus: (status) {
+        if (_disposed) return;
+        systemAudioEqStatus = status;
+        notifyListeners();
+      },
+    );
+    try {
+      await bridge.start();
+    } catch (error) {
+      systemAudioEqStatus = 'error';
+      _setMessage('System audio EQ could not start: $error', true);
+    }
+  }
+
+  Future<void> stopSystemAudioEq() async {
+    final bridge = _systemAudioEqBridge;
+    if (bridge == null) return;
+    await bridge.stop();
+    systemAudioEqStatus = 'stopped';
+    notifyListeners();
+  }
+
   Future<void> _releaseCurrentSource() async {
     await _soundEventSubscription?.cancel();
     _soundEventSubscription = null;
@@ -876,7 +919,16 @@ class StudioController extends ChangeNotifier {
     }
     _audioData?.dispose();
     final engine = _engineInstance;
-    if (engine?.isInitialized ?? false) engine!.deinit();
+    final bridge = _systemAudioEqBridge;
+    if (bridge != null) {
+      unawaited(
+        bridge.stop().whenComplete(() {
+          if (engine?.isInitialized ?? false) engine!.deinit();
+        }),
+      );
+    } else if (engine?.isInitialized ?? false) {
+      engine!.deinit();
+    }
     super.dispose();
   }
 }
