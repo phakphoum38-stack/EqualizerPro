@@ -23,7 +23,7 @@ type VideoItem = {
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const PLAYLIST_ID = /^[A-Za-z0-9_-]{10,80}$/;
-const PAGE_TOKEN = /^[A-Za-z0-9_=-]{1,2048}$/;
+const MAX_PAGE_TOKEN_LENGTH = 2048;
 
 function json(data: unknown, status = 200, origin?: string): Response {
   const headers = new Headers(JSON_HEADERS);
@@ -65,7 +65,13 @@ async function cacheKey(value: string): Promise<string> {
 }
 async function cachedJson<T>(key: string, env: Env, load: () => Promise<T>): Promise<T> {
   const cached = await env.RESPONSE_CACHE.get(key);
-  if (cached) return JSON.parse(cached) as T;
+  if (cached) {
+    try {
+      return JSON.parse(cached) as T;
+    } catch {
+      // A corrupt or stale cache entry must not take down a valid request.
+    }
+  }
   const value = await load();
   await env.RESPONSE_CACHE.put(key, JSON.stringify(value), { expirationTtl: 120 });
   return value;
@@ -75,10 +81,18 @@ async function youtubeGet<T>(path: string, params: Record<string, string>, env: 
   const url = new URL(`https://www.googleapis.com/youtube/v3/${path}`);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
   url.searchParams.set("key", env.YOUTUBE_DATA_API_KEY);
-  const response = await fetch(url, { headers: { accept: "application/json" } });
-  const payload = await response.json() as {
+  const response = await fetch(url, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(8_000),
+  });
+  let payload: {
     error?: { message?: string; errors?: Array<{ reason?: string }> };
   } & Record<string, unknown>;
+  try {
+    payload = await response.json() as typeof payload;
+  } catch {
+    throw Object.assign(new Error("invalidYouTubeResponse"), { status: 502 });
+  }
   if (!response.ok) {
     const reason = payload.error?.errors?.[0]?.reason ?? "youtubeApiError";
     const status = reason === "quotaExceeded" || reason === "dailyLimitExceeded" ? 429 : 502;
@@ -125,12 +139,23 @@ export default {
     if (!env.RATE_LIMIT_KV || !env.RESPONSE_CACHE) {
       return json({ error: "service_not_configured" }, 503, origin);
     }
-    if (!(await rateLimit(request, env))) return json({ error: "rate_limited" }, 429, origin);
+    try {
+      if (!(await rateLimit(request, env))) {
+        return json({ error: "rate_limited" }, 429, origin);
+      }
+    } catch {
+      // Fail closed when the rate-limit store is unavailable.
+      return json({ error: "rate_limit_unavailable", retryable: true }, 503, origin);
+    }
 
     const maxResults = Math.min(50, Math.max(1, Number(url.searchParams.get("maxResults") ?? "20")));
     if (!Number.isInteger(maxResults)) return json({ error: "invalid_max_results" }, 400, origin);
     const pageToken = url.searchParams.get("pageToken") ?? "";
-    if (pageToken && !PAGE_TOKEN.test(pageToken)) return json({ error: "invalid_page_token" }, 400, origin);
+    // Google page tokens are opaque. Bound their size, but do not impose a
+    // character set that could reject valid tokens returned by the API.
+    if (pageToken.length > MAX_PAGE_TOKEN_LENGTH) {
+      return json({ error: "invalid_page_token" }, 400, origin);
+    }
 
     try {
       if (url.pathname === "/v1/youtube/search") {

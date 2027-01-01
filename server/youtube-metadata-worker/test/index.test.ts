@@ -127,4 +127,35 @@ describe("YouTube metadata worker", () => {
     await worker.fetch(request, env as never);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("accepts opaque Google page tokens containing URL-safe punctuation", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ items: [] }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await worker.fetch(
+      new Request("https://worker.example.test/v1/youtube/search?q=hello&pageToken=abc%2Bdef%2Fghi%3D", {
+        headers: { origin: "https://app.example.test", "cf-connecting-ip": "192.0.2.3" },
+      }),
+      env as never,
+    );
+    expect(response.status).toBe(200);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("pageToken=abc%2Bdef%2Fghi%3D");
+  });
+
+  it("fails closed when the rate-limit store is unavailable", async () => {
+    const brokenEnv = {
+      ...env,
+      RATE_LIMIT_KV: {
+        get: async () => { throw new Error("KV unavailable"); },
+        put: async () => {},
+      },
+    };
+    const response = await worker.fetch(
+      new Request("https://worker.example.test/v1/youtube/search?q=hello", {
+        headers: { origin: "https://app.example.test", "cf-connecting-ip": "192.0.2.4" },
+      }),
+      brokenEnv as never,
+    );
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: "rate_limit_unavailable", retryable: true });
+  });
 });
