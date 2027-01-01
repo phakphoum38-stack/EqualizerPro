@@ -12,6 +12,7 @@ import 'youtube_link.dart';
 import 'youtube_metadata_api.dart';
 import 'youtube_playlist_store.dart';
 import 'youtube_playback_controller.dart';
+import 'youtube_channel_panel.dart';
 
 class YoutubePage extends StatefulWidget {
   const YoutubePage({super.key});
@@ -507,6 +508,8 @@ class _YoutubePageState extends State<YoutubePage> {
               ],
             ),
           ),
+          const SizedBox(height: 14),
+          const YoutubeChannelPanel(),
           const SizedBox(height: 14),
           const UnifiedPlaylistPanel(),
           const SizedBox(height: 14),
