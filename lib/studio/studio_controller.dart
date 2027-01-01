@@ -108,6 +108,7 @@ class StudioController extends ChangeNotifier {
     selectedTab = 2;
     notifyListeners();
   }
+
   int? currentTrackIndex;
   bool isPlaying = false;
   bool isLoadingTrack = false;
