@@ -81,7 +81,8 @@ class StudioController extends ChangeNotifier {
   String _globalFallbackPresetName = 'Signature';
 
   String systemAudioEqStatus = 'idle';
-  bool get isSystemAudioEqRunning => WebLiveEq.running || (_systemAudioEqBridge?.isRunning ?? false);
+  bool get isSystemAudioEqRunning =>
+      WebLiveEq.running || (_systemAudioEqBridge?.isRunning ?? false);
 
   SoLoud get _engine => _engineInstance ??= SoLoud.instance;
 

@@ -254,12 +254,15 @@ class _TopBar extends StatelessWidget {
             onPressed: controller.pickAudioFiles,
             icon: const Icon(Icons.add_rounded),
           ),
-          if (kIsWeb || Theme.of(context).platform == TargetPlatform.android) ...[
+          if (kIsWeb ||
+              Theme.of(context).platform == TargetPlatform.android) ...[
             const SizedBox(width: 8),
             IconButton.filledTonal(
               tooltip: controller.isSystemAudioEqRunning
                   ? 'Stop external audio EQ · ${controller.systemAudioEqStatus}'
-                  : kIsWeb ? 'Capture a browser tab audio for EQ' : 'Capture permitted app audio for EQ',
+                  : kIsWeb
+                      ? 'Capture a browser tab audio for EQ'
+                      : 'Capture permitted app audio for EQ',
               onPressed: controller.isSystemAudioEqRunning
                   ? controller.stopSystemAudioEq
                   : controller.startSystemAudioEq,
