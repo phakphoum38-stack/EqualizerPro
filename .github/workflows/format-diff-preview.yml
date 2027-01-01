@@ -1,0 +1,30 @@
+name: Temporary Dart format diff preview
+
+on:
+  pull_request:
+    paths:
+      - "lib/studio/studio_controller.dart"
+      - "lib/studio/studio_pages.dart"
+      - "test/studio_audio_diagnostics_test.dart"
+      - "test/studio_audio_handler_test.dart"
+      - ".github/workflows/format-diff-preview.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.44.4"
+          channel: stable
+      - run: flutter pub get
+      - name: Print exact formatter diff
+        run: |
+          dart format lib/studio/studio_controller.dart lib/studio/studio_pages.dart test/studio_audio_diagnostics_test.dart test/studio_audio_handler_test.dart
+          git diff --no-ext-diff --unified=2 -- lib/studio/studio_controller.dart lib/studio/studio_pages.dart test/studio_audio_diagnostics_test.dart test/studio_audio_handler_test.dart
