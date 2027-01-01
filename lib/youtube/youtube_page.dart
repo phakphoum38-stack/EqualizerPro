@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../studio/studio_controller.dart';
 import 'youtube_link.dart';
 import 'youtube_playlist_store.dart';
+import 'youtube_video_player_page.dart';
 
 class YoutubePage extends StatefulWidget {
   const YoutubePage({super.key});
@@ -434,7 +435,17 @@ class _YoutubePageState extends State<YoutubePage> {
                             subtitle: const Text(
                               'External playback · EQ not applied',
                             ),
-                            onTap: _opening ? null : () => _open(entry.url),
+                            onTap: _opening
+                                ? null
+                                : () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => YoutubeVideoPlayerPage(
+                                          videoId: entry.videoId,
+                                        ),
+                                      ),
+                                    );
+                                  },
                             trailing: IconButton(
                               tooltip: 'Remove link',
                               onPressed: () => _remove(playlist, entry),
