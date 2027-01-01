@@ -14,6 +14,7 @@ import '../audio/dsp_parameter_mapper.dart';
 import '../audio/system_audio_eq_bridge.dart';
 import '../library/local_audio_library.dart';
 import 'studio_models.dart';
+import 'track_eq_profile_store.dart';
 
 class StudioController extends ChangeNotifier {
   StudioController({
@@ -46,6 +47,10 @@ class StudioController extends ChangeNotifier {
   AudioData? _audioData;
   SystemAudioEqBridge? _systemAudioEqBridge;
   bool _disposed = false;
+  Map<String, TrackEqProfile> _trackEqProfiles = {};
+  Future<void> _trackProfileWriteQueue = Future<void>.value();
+  List<double> _globalFallbackGains = _starterCurve;
+  String _globalFallbackPresetName = 'Signature';
 
   String systemAudioEqStatus = 'idle';
   bool get isSystemAudioEqRunning => _systemAudioEqBridge?.isRunning ?? false;
@@ -339,6 +344,25 @@ class StudioController extends ChangeNotifier {
           ),
       ];
     }
+    final savedGlobalGains =
+        preferences.getStringList('eq.global_gains') ?? savedGains;
+    if (savedGlobalGains?.length == bands.length) {
+      _globalFallbackGains = savedGlobalGains!
+          .map((gain) => double.tryParse(gain) ?? 0)
+          .map((gain) => gain.clamp(-12, 12).toDouble())
+          .toList(growable: false);
+    }
+    _globalFallbackPresetName =
+        preferences.getString('eq.global_preset') ??
+        preferences.getString('eq.preset') ??
+        _globalFallbackPresetName;
+    _trackEqProfiles = TrackEqProfileStore(
+      preferences,
+    ).load(bandCount: bands.length);
+    bands = [
+      for (var i = 0; i < bands.length; i++)
+        bands[i].copyWith(gain: _globalFallbackGains[i]),
+    ];
     bassBoost = preferences.getDouble('effect.bass') ?? bassBoost;
     spatialAudio = preferences.getDouble('effect.spatial') ?? spatialAudio;
     stereoWidth = preferences.getDouble('effect.width') ?? stereoWidth;
@@ -346,7 +370,7 @@ class StudioController extends ChangeNotifier {
     normalize = preferences.getBool('effect.normalize') ?? normalize;
     warmSaturation = preferences.getBool('effect.warm') ?? warmSaturation;
     equalizerEnabled = preferences.getBool('eq.enabled') ?? equalizerEnabled;
-    activePresetName = preferences.getString('eq.preset') ?? activePresetName;
+    activePresetName = _globalFallbackPresetName;
     final encodedPresets = preferences.getString('eq.custom_presets');
     if (encodedPresets != null) {
       try {
@@ -391,6 +415,40 @@ class StudioController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _restoreEqForTrack(AudioTrack track) {
+    final profile = track.id == null ? null : _trackEqProfiles[track.id!];
+    final gains = profile?.gains ?? _globalFallbackGains;
+    bands = [
+      for (var i = 0; i < bands.length; i++) bands[i].copyWith(gain: gains[i]),
+    ];
+    activePresetName = profile?.presetName ?? _globalFallbackPresetName;
+  }
+
+  void _persistActiveEqProfile() {
+    final trackId = currentTrack?.id;
+    final gains = _gainsInFrequencyOrder();
+    if (trackId == null) {
+      _globalFallbackGains = List<double>.unmodifiable(gains);
+      _globalFallbackPresetName = activePresetName;
+      unawaited(_persistSettings());
+      return;
+    }
+    _trackEqProfiles[trackId] = TrackEqProfile(
+      presetName: activePresetName,
+      gains: List<double>.unmodifiable(gains),
+    );
+    _queueTrackProfileSave();
+  }
+
+  void _queueTrackProfileSave() {
+    final snapshot = Map<String, TrackEqProfile>.unmodifiable(_trackEqProfiles);
+    _trackProfileWriteQueue = _trackProfileWriteQueue.then((_) async {
+      final preferences = await SharedPreferences.getInstance();
+      await TrackEqProfileStore(preferences).save(snapshot);
+    });
+    unawaited(_trackProfileWriteQueue);
+  }
+
   Future<LocalAudioLibrary> _getLocalLibrary() async {
     return _localLibrary ??= LocalAudioLibrary(
       await SharedPreferences.getInstance(),
@@ -426,6 +484,11 @@ class StudioController extends ChangeNotifier {
 
   Future<void> _persistSettings() async {
     final preferences = await SharedPreferences.getInstance();
+    await preferences.setStringList(
+      'eq.global_gains',
+      _globalFallbackGains.map((gain) => gain.toStringAsFixed(2)).toList(),
+    );
+    await preferences.setString('eq.global_preset', _globalFallbackPresetName);
     await preferences.setStringList(
       'eq.gains',
       _gainsInFrequencyOrder().map((gain) => gain.toStringAsFixed(2)).toList(),
@@ -538,6 +601,9 @@ class StudioController extends ChangeNotifier {
     final track = tracks[index];
     if (track.id != null) {
       await (await _getLocalLibrary()).remove(track.id!);
+      if (_trackEqProfiles.remove(track.id) != null) {
+        _queueTrackProfileSave();
+      }
     }
     if (currentTrackIndex == index) {
       await _releaseCurrentSource();
@@ -587,6 +653,7 @@ class StudioController extends ChangeNotifier {
       return;
     }
     currentTrackIndex = index;
+    _restoreEqForTrack(tracks[index]);
     position = Duration.zero;
     duration = Duration.zero;
     waveSamples = const [];
@@ -598,6 +665,7 @@ class StudioController extends ChangeNotifier {
       return;
     }
     try {
+      _applyEqualizerBands();
       await _releaseCurrentSource();
       final track = tracks[index];
       _source = await _engine.loadMem(
@@ -740,7 +808,7 @@ class StudioController extends ChangeNotifier {
     activePresetName = 'Custom mix';
     _runDsp(_applyEqualizerBands);
     notifyListeners();
-    unawaited(_persistSettings());
+    _persistActiveEqProfile();
   }
 
   void reorderBand(int oldIndex, int newIndex) {
@@ -758,7 +826,7 @@ class StudioController extends ChangeNotifier {
     activePresetName = preset.name;
     _runDsp(_applyEqualizerBands);
     notifyListeners();
-    unawaited(_persistSettings());
+    _persistActiveEqProfile();
     _setMessage('${preset.name} preset is processing live audio.');
   }
 
@@ -794,7 +862,9 @@ class StudioController extends ChangeNotifier {
       ),
     );
     activePresetName = cleanName;
+    _persistActiveEqProfile();
     await _persistSettings();
+    await _trackProfileWriteQueue;
     notifyListeners();
     _setMessage('$cleanName saved on this device.');
   }
