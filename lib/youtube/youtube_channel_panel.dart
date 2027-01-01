@@ -11,6 +11,15 @@ const _iosClientId =
 const _webClientId =
     '774121900285-hm7t4qkshv9g82rsaduqdg6tvied2u88.apps.googleusercontent.com';
 
+String? _googleClientIdForPlatform() {
+  if (kIsWeb) return _webClientId;
+  if (defaultTargetPlatform == TargetPlatform.iOS ||
+      defaultTargetPlatform == TargetPlatform.macOS) {
+    return _iosClientId;
+  }
+  return null;
+}
+
 class YoutubeChannelPanel extends StatefulWidget {
   const YoutubeChannelPanel({super.key});
 
@@ -19,17 +28,8 @@ class YoutubeChannelPanel extends StatefulWidget {
 }
 
 class _State extends State<YoutubeChannelPanel> {
-  String? get _googleClientId {
-    if (kIsWeb) return _webClientId;
-    if (defaultTargetPlatform == TargetPlatform.iOS ||
-        defaultTargetPlatform == TargetPlatform.macOS) {
-      return _iosClientId;
-    }
-    return null;
-  }
-
   final _signIn = GoogleSignIn(
-    clientId: _googleClientId,
+    clientId: _googleClientIdForPlatform(),
     serverClientId: kIsWeb ? null : _webClientId,
     scopes: const ['https://www.googleapis.com/auth/youtube.readonly'],
   );
