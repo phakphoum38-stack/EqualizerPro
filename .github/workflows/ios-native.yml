@@ -20,7 +20,7 @@ permissions:
 
 concurrency:
   group: equalizer-pro-ios-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   FLUTTER_VERSION: 3.44.4
