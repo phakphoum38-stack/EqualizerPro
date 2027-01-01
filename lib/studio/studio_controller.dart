@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
@@ -13,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../audio/dsp_parameter_mapper.dart';
 import '../audio/system_audio_eq_bridge.dart';
 import '../library/local_audio_library.dart';
+import 'studio_audio_handler.dart';
 import 'studio_models.dart';
 import 'track_eq_profile_store.dart';
 
@@ -20,7 +22,29 @@ class StudioController extends ChangeNotifier {
   StudioController({
     required this.audioEnabled,
     LocalAudioLibrary? localAudioLibrary,
-  }) : _localLibrary = localAudioLibrary;
+    this.audioHandler,
+  }) : _localLibrary = localAudioLibrary {
+    final handler = audioHandler;
+    if (handler != null) {
+      handler.onPlay = () async {
+        if (!isPlaying) await togglePlayback();
+      };
+      handler.onPause = () async {
+        if (isPlaying) await togglePlayback();
+      };
+      handler.onStop = () async {
+        if (isPlaying) await togglePlayback();
+      };
+      handler.onPrevious = () => skip(-1);
+      handler.onNext = () => skip(1);
+      handler.onSeek = (value) async {
+        if (duration.inMilliseconds > 0) {
+          await seek(value.inMilliseconds / duration.inMilliseconds);
+        }
+      };
+      handler.onSkipToQueueItem = playTrack;
+    }
+  }
 
   static const _frequencies = <String>[
     '32',
@@ -38,6 +62,7 @@ class StudioController extends ChangeNotifier {
   static const _supportedExtensions = <String>{'mp3', 'wav', 'ogg', 'flac'};
 
   final bool audioEnabled;
+  final EqualizerAudioHandler? audioHandler;
   SoLoud? _engineInstance;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
   StreamSubscription<StreamSoundEvent>? _soundEventSubscription;
@@ -47,6 +72,7 @@ class StudioController extends ChangeNotifier {
   AudioData? _audioData;
   SystemAudioEqBridge? _systemAudioEqBridge;
   bool _disposed = false;
+  int? _lastPublishedAudioServiceSecond;
   Map<String, TrackEqProfile> _trackEqProfiles = {};
   Future<void> _trackProfileWriteQueue = Future<void>.value();
   List<double> _globalFallbackGains = _starterCurve;
@@ -162,6 +188,50 @@ class StudioController extends ChangeNotifier {
     return (position.inMilliseconds / duration.inMilliseconds).clamp(0, 1);
   }
 
+  bool get hasDecodedLocalAudio => _source != null && _validHandle != null;
+
+  bool get isLocalOutputActive => isPlaying && hasDecodedLocalAudio;
+
+  bool get dspFiltersReady {
+    if (!isEngineReady || !_engine.isInitialized) return false;
+    try {
+      final filters = _engine.filters;
+      return filters.parametricEqFilter.isActive &&
+          filters.bassBoostFilter.isActive &&
+          filters.freeverbFilter.isActive &&
+          filters.waveShaperFilter.isActive &&
+          filters.compressorFilter.isActive &&
+          filters.limiterFilter.isActive;
+    } on Exception {
+      return false;
+    }
+  }
+
+  bool get isLocalDspLive => isLocalOutputActive && dspFiltersReady;
+
+  String get audioDiagnosticsMessage {
+    if (currentTrack == null) {
+      return 'Import a local audio track to inspect its processing route.';
+    }
+    if (!isEngineReady) {
+      return 'The SoLoud DSP engine is not ready on this device.';
+    }
+    if (!hasDecodedLocalAudio) {
+      return isLoadingTrack
+          ? 'The selected track is loading and being decoded.'
+          : 'The decoded audio voice is not ready. '
+                'Try playing the track again.';
+    }
+    if (!dspFiltersReady) {
+      return 'One or more DSP filters are unavailable. Check the audio engine.';
+    }
+    if (!isPlaying) {
+      return 'The local audio route is ready. '
+          'Press Play to start DSP processing.';
+    }
+    return 'Local audio is playing through the configured SoLoud DSP chain.';
+  }
+
   Future<void> initialize() async {
     await _restoreSettings();
     await _restoreLocalTracks();
@@ -202,6 +272,7 @@ class StudioController extends ChangeNotifier {
         if (handle != null && isPlaying) {
           _engine.setPause(handle, true);
           isPlaying = false;
+          _publishAudioServiceState();
           notifyListeners();
         }
       }),
@@ -219,6 +290,7 @@ class StudioController extends ChangeNotifier {
             final handle = _validHandle;
             if (handle != null) _engine.setPause(handle, true);
             isPlaying = false;
+            _publishAudioServiceState();
             notifyListeners();
           }
         } else if (event.type == AudioInterruptionType.duck) {
@@ -238,6 +310,10 @@ class StudioController extends ChangeNotifier {
       final handle = _validHandle;
       if (handle != null) {
         position = _engine.getPosition(handle);
+        if (position.inSeconds != _lastPublishedAudioServiceSecond) {
+          _lastPublishedAudioServiceSecond = position.inSeconds;
+          _publishAudioServiceState();
+        }
       }
       try {
         _audioData?.updateSamples();
@@ -476,6 +552,7 @@ class StudioController extends ChangeNotifier {
       tracks
         ..clear()
         ..addAll(restored);
+      _publishAudioServiceQueue();
       notifyListeners();
     } catch (error) {
       _setMessage('Saved audio library could not be restored: $error', true);
@@ -584,6 +661,7 @@ class StudioController extends ChangeNotifier {
         return;
       }
       tracks.add(restoredTrack);
+      _publishAudioServiceQueue();
       await playTrack(tracks.length - 1, autoPlay: false);
       _setMessage(
         '${stored.name} saved to your device library with live DSP enabled.',
@@ -615,6 +693,9 @@ class StudioController extends ChangeNotifier {
       currentTrackIndex = currentTrackIndex! - 1;
     }
     tracks.removeAt(index);
+    _publishAudioServiceQueue();
+    if (currentTrack == null) audioHandler?.clearCurrentItem();
+    _publishAudioServiceState();
     notifyListeners();
   }
 
@@ -640,6 +721,7 @@ class StudioController extends ChangeNotifier {
         currentTrackIndex = selectedIndex + 1;
       }
     }
+    _publishAudioServiceQueue();
     notifyListeners();
   }
 
@@ -681,13 +763,17 @@ class StudioController extends ChangeNotifier {
           isPlaying = false;
           position = duration;
           _handle = null;
+          _publishAudioServiceState();
           notifyListeners();
           unawaited(_handleTrackCompleted());
         }
       });
       isPlaying = autoPlay;
+      _publishAudioServiceQueue();
+      _publishAudioServiceState();
     } catch (error) {
       isPlaying = false;
+      _publishAudioServiceState();
       _setMessage('This audio file could not be decoded: $error', true);
     } finally {
       isLoadingTrack = false;
@@ -733,6 +819,39 @@ class StudioController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _publishAudioServiceQueue() {
+    final handler = audioHandler;
+    if (handler == null) return;
+    handler.publishQueue(
+      tracks
+          .asMap()
+          .entries
+          .map((entry) {
+            final track = entry.value;
+            return MediaItem(
+              id: track.id ?? 'local-session:${track.name}',
+              title: track.name,
+              artist: 'Local audio',
+              duration: entry.key == currentTrackIndex ? duration : null,
+              extras: {'source': 'local', 'extension': track.extension},
+            );
+          })
+          .toList(growable: false),
+      currentIndex: currentTrackIndex,
+    );
+  }
+
+  void _publishAudioServiceState() {
+    audioHandler?.publishPlaybackState(
+      playing: isPlaying,
+      position: position,
+      duration: duration,
+      queueIndex: currentTrackIndex,
+      repeat: repeat,
+      shuffle: shuffle,
+    );
+  }
+
   Future<void> _releaseCurrentSource() async {
     await _soundEventSubscription?.cancel();
     _soundEventSubscription = null;
@@ -764,6 +883,7 @@ class StudioController extends ChangeNotifier {
       final shouldPause = !_engine.getPause(handle);
       _engine.setPause(handle, shouldPause);
       isPlaying = !shouldPause;
+      _publishAudioServiceState();
       notifyListeners();
     } catch (error) {
       _setMessage('Playback failed: $error', true);
@@ -778,6 +898,7 @@ class StudioController extends ChangeNotifier {
       Duration(milliseconds: (duration.inMilliseconds * value).round()),
     );
     position = _engine.getPosition(handle);
+    _publishAudioServiceState();
     notifyListeners();
   }
 
@@ -885,6 +1006,7 @@ class StudioController extends ChangeNotifier {
 
   void toggleShuffle() {
     shuffle = !shuffle;
+    _publishAudioServiceState();
     notifyListeners();
   }
 
@@ -892,6 +1014,7 @@ class StudioController extends ChangeNotifier {
     repeat = !repeat;
     final handle = _validHandle;
     if (handle != null) _engine.setLooping(handle, repeat);
+    _publishAudioServiceState();
     notifyListeners();
   }
 
