@@ -512,8 +512,3 @@ const _destinations = [
   ),
   _Destination('EQ', Icons.tune_outlined, Icons.tune_rounded),
 ];
-ed,
-    Icons.play_circle_rounded,
-  ),
-  _Destination('EQ', Icons.tune_outlined, Icons.tune_rounded),
-];
