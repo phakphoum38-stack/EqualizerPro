@@ -78,6 +78,19 @@ class _StudioShellState extends State<StudioShell> {
     StudioController controller,
     YoutubePlaybackController youtube,
   ) {
+    final pendingId = controller.pendingYoutubeVideoId;
+    if (pendingId != null) {
+      controller.pendingYoutubeVideoId = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        youtube.playVideo(
+          videoId: pendingId,
+          title: 'YouTube link',
+          channelTitle: 'YouTube',
+        );
+      });
+      return;
+    }
     if (controller.isPlaying && youtube.hasVideo) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && controller.isPlaying && youtube.hasVideo) {

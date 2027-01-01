@@ -100,6 +100,7 @@ class StudioController extends ChangeNotifier {
   final List<EqualizerPreset> customPresets = [];
 
   int selectedTab = 0;
+  String? pendingYoutubeVideoId;
   int? currentTrackIndex;
   bool isPlaying = false;
   bool isLoadingTrack = false;
@@ -656,8 +657,7 @@ class StudioController extends ChangeNotifier {
   Future<void> pickAudioFiles({bool multiple = true}) async {
     try {
       final result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: _supportedExtensions.toList(),
+        type: FileType.any,
         allowMultiple: multiple,
         withData: true,
       );
@@ -686,6 +686,21 @@ class StudioController extends ChangeNotifier {
   Future<void> addAudioBytes(String fileName, Uint8List bytes) async {
     final extension = fileName.split('.').last.toLowerCase();
     if (!_supportedExtensions.contains(extension)) {
+      final decoded = utf8.decode(
+        bytes.take(200000).toList(),
+        allowMalformed: true,
+      );
+      final match = RegExp(
+        r'(?:youtu\.be/|youtube\.com/(?:watch\?v=|shorts/|live/|embed/))'
+        r'([A-Za-z0-9_-]{11})',
+      ).firstMatch('$fileName $decoded');
+      if (match != null) {
+        pendingYoutubeVideoId = match.group(1);
+        selectedTab = 2;
+        _setMessage('Opening YouTube link in the Video tab.');
+        notifyListeners();
+        return;
+      }
       _setMessage('Unsupported file. Try MP3, WAV, OGG or FLAC.', true);
       return;
     }
