@@ -93,7 +93,7 @@ class _StudioShellState extends State<StudioShell> {
                     : Icons.check_circle_outline_rounded,
                 color: controller.messageIsError
                     ? const Color(0xFFFF8B8B)
-                    : const Color(0xFFC8FF3D),
+                    : const Color(0xFF9B7BFF),
               ),
               const SizedBox(width: 12),
               Expanded(child: Text(controller.message!)),
@@ -285,7 +285,7 @@ class _MobileNavigation extends StatelessWidget {
     return NavigationBar(
       height: 68,
       backgroundColor: const Color(0xF20D1219),
-      indicatorColor: const Color(0x22C8FF3D),
+      indicatorColor: const Color(0x229B7BFF),
       selectedIndex: controller.selectedTab,
       onDestinationSelected: controller.selectTab,
       destinations: [
@@ -323,7 +323,7 @@ class _NavigationTile extends StatelessWidget {
           duration: const Duration(milliseconds: 220),
           height: 62,
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFFC8FF3D) : Colors.transparent,
+            color: selected ? const Color(0xFF9B7BFF) : Colors.transparent,
             borderRadius: BorderRadius.circular(17),
           ),
           child: Column(
@@ -363,10 +363,10 @@ class _BrandMark extends StatelessWidget {
       height: 46,
       padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
-        color: const Color(0xFFC8FF3D),
+        color: const Color(0xFF9B7BFF),
         borderRadius: BorderRadius.circular(15),
         boxShadow: const [
-          BoxShadow(color: Color(0x33C8FF3D), blurRadius: 22, spreadRadius: 1),
+          BoxShadow(color: Color(0x339B7BFF), blurRadius: 22, spreadRadius: 1),
         ],
       ),
       child: const CustomPaint(
@@ -399,13 +399,13 @@ class _EngineStatus extends StatelessWidget {
             height: 7,
             decoration: BoxDecoration(
               color: ready && active
-                  ? const Color(0xFFC8FF3D)
+                  ? const Color(0xFF9B7BFF)
                   : ready
                   ? const Color(0xFFFFD86B)
                   : Colors.white30,
               shape: BoxShape.circle,
               boxShadow: ready && active
-                  ? const [BoxShadow(color: Color(0x88C8FF3D), blurRadius: 8)]
+                  ? const [BoxShadow(color: Color(0x889B7BFF), blurRadius: 8)]
                   : null,
             ),
           ),
@@ -431,7 +431,7 @@ class _AboutDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: const Color(0xFF151B24),
-      icon: const Icon(Icons.graphic_eq_rounded, color: Color(0xFFC8FF3D)),
+      icon: const Icon(Icons.graphic_eq_rounded, color: Color(0xFF9B7BFF)),
       title: const Text('Equalizer Pro'),
       content: const Text(
         'Your equalizer and effect settings are saved automatically on this device. '
