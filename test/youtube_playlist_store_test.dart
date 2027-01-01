@@ -24,6 +24,26 @@ void main() {
       );
     });
 
+    test('persists search result metadata with a saved video link', () async {
+      final store = YoutubePlaylistStore(await SharedPreferences.getInstance());
+      final playlist = (await store.create('Search results')).single;
+      await store.add(
+        playlist.id,
+        'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        title: 'Video title',
+        channelTitle: 'Artist channel',
+        thumbnailUrl: 'https://img.example.test/thumb.jpg',
+      );
+
+      final restored = YoutubePlaylistStore(
+        await SharedPreferences.getInstance(),
+      ).load();
+      final entry = restored.single.entries.single;
+      expect(entry.title, 'Video title');
+      expect(entry.channelTitle, 'Artist channel');
+      expect(entry.thumbnailUrl, 'https://img.example.test/thumb.jpg');
+    });
+
     test('rejects invalid links and duplicate playlist names', () async {
       final store = YoutubePlaylistStore(await SharedPreferences.getInstance());
       final list = await store.create('Favorites');

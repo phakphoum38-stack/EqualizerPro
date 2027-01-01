@@ -57,6 +57,7 @@ void main() {
       find.byKey(const Key('youtube-link-field')),
       'https://youtu.be/M7lc1UVf-VE',
     );
+    await tester.ensureVisible(find.byKey(const Key('youtube-load-button')));
     await tester.tap(find.byKey(const Key('youtube-load-button')));
     await tester.pumpAndSettle();
     expect(find.text('YouTube · M7lc1UVf-VE'), findsOneWidget);

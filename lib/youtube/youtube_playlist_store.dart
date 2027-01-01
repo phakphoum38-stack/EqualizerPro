@@ -10,12 +10,18 @@ class YoutubePlaylistEntry {
     required this.videoId,
     required this.url,
     required this.addedAt,
+    this.title,
+    this.channelTitle,
+    this.thumbnailUrl,
   });
 
   final String id;
   final String videoId;
   final String url;
   final DateTime addedAt;
+  final String? title;
+  final String? channelTitle;
+  final String? thumbnailUrl;
 
   factory YoutubePlaylistEntry.fromJson(Map<String, dynamic> json) {
     final link = YoutubeLink.tryParse(json['url'] as String? ?? '');
@@ -29,6 +35,9 @@ class YoutubePlaylistEntry {
       addedAt:
           DateTime.tryParse(json['addedAt'] as String? ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
+      title: json['title'] as String?,
+      channelTitle: json['channelTitle'] as String?,
+      thumbnailUrl: json['thumbnailUrl'] as String?,
     );
   }
 
@@ -37,6 +46,9 @@ class YoutubePlaylistEntry {
     'videoId': videoId,
     'url': url,
     'addedAt': addedAt.toIso8601String(),
+    if (title != null) 'title': title,
+    if (channelTitle != null) 'channelTitle': channelTitle,
+    if (thumbnailUrl != null) 'thumbnailUrl': thumbnailUrl,
   };
 }
 
@@ -146,7 +158,13 @@ class YoutubePlaylistStore {
     return playlists;
   }
 
-  Future<List<YoutubePlaylist>> add(String playlistId, String rawUrl) async {
+  Future<List<YoutubePlaylist>> add(
+    String playlistId,
+    String rawUrl, {
+    String? title,
+    String? channelTitle,
+    String? thumbnailUrl,
+  }) async {
     final link = YoutubeLink.tryParse(rawUrl);
     if (link == null) {
       throw const FormatException('Invalid YouTube URL');
@@ -161,6 +179,9 @@ class YoutubePlaylistStore {
         videoId: link.videoId,
         url: link.canonicalUrl,
         addedAt: DateTime.now(),
+        title: title,
+        channelTitle: channelTitle,
+        thumbnailUrl: thumbnailUrl,
       );
       return playlist.copyWith(entries: [...playlist.entries, entry]);
     }).toList();
