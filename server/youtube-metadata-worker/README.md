@@ -43,3 +43,16 @@ Both data routes return `items` containing `videoId`, `title`, `channelTitle`, `
 ## Policy boundary
 
 This service only returns YouTube metadata. Playback remains in the official embedded player with its controls, attribution and ads. It does not scrape HTML, extract streams, download media, bypass DRM, suppress ads, or provide background audio playback.
+
+## GitHub Actions deployment
+
+A manual deployment workflow is available at **Actions → Deploy YouTube metadata Worker → Run workflow**.
+
+Before running it:
+
+1. Add repository Actions secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The API token needs permission to deploy Workers and manage the configured KV namespaces.
+2. Create the two KV namespaces and replace the placeholder IDs in `wrangler.toml`.
+3. Set `YOUTUBE_DATA_API_KEY` directly as a Cloudflare Worker secret using `npx wrangler secret put YOUTUBE_DATA_API_KEY`. Keep this key out of GitHub Actions logs, Flutter builds and repository files.
+4. Confirm `ALLOWED_ORIGINS` contains the exact production app origin.
+
+The workflow deliberately does not upload the YouTube API key; it remains managed as a Cloudflare Worker secret. After deployment, verify `/health`, search, playlist pagination, quota handling and CORS from the deployed app origin.

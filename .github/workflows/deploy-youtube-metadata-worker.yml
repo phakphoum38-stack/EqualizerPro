@@ -1,0 +1,29 @@
+name: Deploy YouTube metadata Worker
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Validate deployment configuration
+        working-directory: server/youtube-metadata-worker
+        run: |
+          if grep -q "REPLACE_WITH" wrangler.toml; then
+            echo "::error::Create both Cloudflare KV namespaces and replace their IDs in wrangler.toml before deployment."
+            exit 1
+          fi
+      - name: Deploy Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: server/youtube-metadata-worker
+          command: deploy
