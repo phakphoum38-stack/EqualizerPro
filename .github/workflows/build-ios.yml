@@ -42,6 +42,7 @@ env:
   FLUTTER_VERSION: 3.44.4
   BUILD_NAME: ${{ github.event.inputs.build_name || '1.2.0' }}
   BUILD_NUMBER: ${{ github.event.inputs.build_number || '3' }}
+  YOUTUBE_API_BASE_URL: ${{ vars.YOUTUBE_API_BASE_URL }}
 
 jobs:
   validate:
@@ -120,8 +121,8 @@ jobs:
 
       - name: Build Android release packages
         run: |
-          flutter build apk --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
-          flutter build appbundle --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
+          flutter build apk --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" --dart-define=YOUTUBE_API_BASE_URL="$YOUTUBE_API_BASE_URL"
+          flutter build appbundle --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" --dart-define=YOUTUBE_API_BASE_URL="$YOUTUBE_API_BASE_URL"
 
       - name: Package Android artifacts
         shell: bash
@@ -172,7 +173,7 @@ jobs:
         run: flutter pub get
 
       - name: Build Web release
-        run: flutter build web --release --no-wasm-dry-run
+        run: flutter build web --release --no-wasm-dry-run --dart-define=YOUTUBE_API_BASE_URL="$YOUTUBE_API_BASE_URL"
 
       - name: Package Web artifact
         shell: bash
@@ -226,7 +227,7 @@ jobs:
         run: flutter pub get
 
       - name: Build Windows release
-        run: flutter build windows --release --build-name="$env:BUILD_NAME" --build-number="$env:BUILD_NUMBER"
+        run: flutter build windows --release --build-name="$env:BUILD_NAME" --build-number="$env:BUILD_NUMBER" "--dart-define=YOUTUBE_API_BASE_URL=$env:YOUTUBE_API_BASE_URL"
 
       - name: Package Windows artifact
         shell: pwsh
@@ -280,7 +281,7 @@ jobs:
         run: flutter pub get
 
       - name: Build Linux release
-        run: flutter build linux --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
+        run: flutter build linux --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" --dart-define=YOUTUBE_API_BASE_URL="$YOUTUBE_API_BASE_URL"
 
       - name: Package Linux artifact
         shell: bash

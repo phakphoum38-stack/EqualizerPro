@@ -26,6 +26,7 @@ env:
   FLUTTER_VERSION: 3.44.4
   BUILD_NAME: ${{ github.event.inputs.build_name || '1.2.0' }}
   BUILD_NUMBER: ${{ github.event.inputs.build_number || '3' }}
+  YOUTUBE_API_BASE_URL: ${{ vars.YOUTUBE_API_BASE_URL }}
 
 jobs:
   ios:
@@ -65,7 +66,7 @@ jobs:
           flutter pub get
 
       - name: Generate simulator configuration
-        run: flutter build ios --simulator --debug
+        run: flutter build ios --simulator --debug --dart-define=YOUTUBE_API_BASE_URL="$YOUTUBE_API_BASE_URL"
 
       - name: Run native simulator tests
         shell: bash
@@ -92,6 +93,7 @@ jobs:
           --no-codesign
           --build-name="$BUILD_NAME"
           --build-number="$BUILD_NUMBER"
+          --dart-define=YOUTUBE_API_BASE_URL="$YOUTUBE_API_BASE_URL"
 
       - name: Package unsigned IPA
         shell: bash

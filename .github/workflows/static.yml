@@ -20,6 +20,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      YOUTUBE_API_BASE_URL: ${{ vars.YOUTUBE_API_BASE_URL }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -41,7 +43,7 @@ jobs:
         run: flutter pub get
 
       - name: Build Flutter web for the repository Pages path
-        run: flutter build web --release --base-href "/EqualizerPro-player/" --no-wasm-dry-run
+        run: flutter build web --release --base-href "/EqualizerPro-player/" --no-wasm-dry-run --dart-define=YOUTUBE_API_BASE_URL="$YOUTUBE_API_BASE_URL"
 
       - name: Verify Pages entry point
         run: test -s build/web/index.html
