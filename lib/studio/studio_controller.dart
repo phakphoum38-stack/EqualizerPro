@@ -101,6 +101,13 @@ class StudioController extends ChangeNotifier {
 
   int selectedTab = 0;
   String? pendingYoutubeVideoId;
+  String? pendingYoutubeTitle;
+  void openYoutubeVideo(String videoId, String title) {
+    pendingYoutubeVideoId = videoId;
+    pendingYoutubeTitle = title;
+    selectedTab = 2;
+    notifyListeners();
+  }
   int? currentTrackIndex;
   bool isPlaying = false;
   bool isLoadingTrack = false;

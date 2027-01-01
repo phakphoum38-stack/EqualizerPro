@@ -85,7 +85,7 @@ class _StudioShellState extends State<StudioShell> {
         if (!mounted) return;
         youtube.playVideo(
           videoId: pendingId,
-          title: 'YouTube link',
+          title: controller.pendingYoutubeTitle ?? 'YouTube link',
           channelTitle: 'YouTube',
         );
       });

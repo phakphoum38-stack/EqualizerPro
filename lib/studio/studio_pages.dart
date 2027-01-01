@@ -274,6 +274,43 @@ class _YoutubeNowPlaying extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
           child: YoutubePlayer(controller: player, aspectRatio: 16 / 9),
         ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconButton(
+              tooltip: 'Shuffle',
+              onPressed: youtube.toggleShuffle,
+              icon: Icon(
+                Icons.shuffle_rounded,
+                color: youtube.shuffle ? const Color(0xFFA78BFA) : null,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Previous',
+              onPressed: youtube.playPrevious,
+              icon: const Icon(Icons.skip_previous_rounded),
+            ),
+            IconButton.filled(
+              tooltip: youtube.isPlaying ? 'Pause' : 'Play',
+              onPressed: youtube.togglePlayPause,
+              icon: Icon(
+                youtube.isPlaying
+                    ? Icons.pause_rounded
+                    : Icons.play_arrow_rounded,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Next',
+              onPressed: youtube.playNext,
+              icon: const Icon(Icons.skip_next_rounded),
+            ),
+            IconButton(
+              tooltip: 'Stop',
+              onPressed: youtube.clear,
+              icon: const Icon(Icons.stop_rounded),
+            ),
+          ],
+        ),
         const SizedBox(height: 12),
         Text(
           'Official YouTube player · EQ/DSP is not applied. '

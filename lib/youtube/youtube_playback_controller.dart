@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -22,6 +23,11 @@ class YoutubePlaybackController extends ChangeNotifier
   String? videoId;
   String? title;
   String? channelTitle;
+  List<String> queueIds = const [];
+  List<String> queueTitles = const [];
+  int queueIndex = -1;
+  bool shuffle = false;
+  bool isPlaying = false;
 
   static YoutubePlayerController _createPlayer(String videoId) {
     return YoutubePlayerController.fromVideoId(
@@ -50,7 +56,48 @@ class YoutubePlaybackController extends ChangeNotifier
     this.videoId = videoId;
     this.title = title;
     this.channelTitle = channelTitle;
+    isPlaying = true;
     notifyListeners();
+  }
+
+  void setQueue(List<String> ids, List<String> titles, int index) {
+    queueIds = ids;
+    queueTitles = titles;
+    queueIndex = index;
+  }
+
+  void toggleShuffle() {
+    shuffle = !shuffle;
+    notifyListeners();
+  }
+
+  Future<void> togglePlayPause() async {
+    final player = _playerController;
+    if (player == null) return;
+    if (isPlaying) {
+      await player.pauseVideo();
+    } else {
+      await player.playVideo();
+    }
+    isPlaying = !isPlaying;
+    notifyListeners();
+  }
+
+  Future<void> playNext() => _playOffset(1);
+
+  Future<void> playPrevious() => _playOffset(-1);
+
+  Future<void> _playOffset(int offset) async {
+    if (queueIds.isEmpty) return;
+    final next = shuffle
+        ? math.Random().nextInt(queueIds.length)
+        : (queueIndex + offset) % queueIds.length;
+    queueIndex = next < 0 ? next + queueIds.length : next;
+    await playVideo(
+      videoId: queueIds[queueIndex],
+      title: queueTitles[queueIndex],
+      channelTitle: 'YouTube',
+    );
   }
 
   void pauseForHiddenPage() {

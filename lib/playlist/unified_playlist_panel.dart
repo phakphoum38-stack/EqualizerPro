@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../library/local_audio_library.dart';
 import '../studio/studio_controller.dart';
+import '../youtube/youtube_playback_controller.dart';
 import 'unified_playlist_store.dart';
 
 enum _PlaylistFilter { all, songs, videos, favorites }
@@ -189,11 +189,17 @@ class _UnifiedPlaylistPanelState extends State<UnifiedPlaylistPanel> {
   }
 
   Future<void> _open(UnifiedPlaylistEntry entry) async {
-    if (entry.source == PlaylistSource.youtubeLink && entry.url != null) {
-      await launchUrl(
-        Uri.parse(entry.url!),
-        mode: LaunchMode.externalApplication,
+    if (entry.source == PlaylistSource.youtubeLink) {
+      final studio = context.read<StudioController>();
+      final ytEntries = (_selected?.entries ?? const [])
+          .where((e) => e.source == PlaylistSource.youtubeLink)
+          .toList();
+      context.read<YoutubePlaybackController>().setQueue(
+        ytEntries.map((e) => e.sourceId).toList(),
+        ytEntries.map((e) => e.label).toList(),
+        ytEntries.indexWhere((e) => e.id == entry.id),
       );
+      studio.openYoutubeVideo(entry.sourceId, entry.label);
       return;
     }
     final studio = context.read<StudioController>();
@@ -433,7 +439,7 @@ class _UnifiedPlaylistPanelState extends State<UnifiedPlaylistPanel> {
                     subtitle: Text(
                       isLocal
                           ? 'Local audio · EqualizerPro DSP'
-                          : 'YouTube link · external playback',
+                          : 'YouTube link · in-app playback',
                     ),
                     onTap: () => _open(entry),
                     trailing: Row(
@@ -461,6 +467,16 @@ class _UnifiedPlaylistPanelState extends State<UnifiedPlaylistPanel> {
                       ],
                     ),
                   );
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+  // dart format on
+}
+
                 },
               ),
           ],
