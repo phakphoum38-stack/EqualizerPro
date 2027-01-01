@@ -1,4 +1,4 @@
-package com.example.equalizer_pro
+package com.phakphum.equalizerpro
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -40,8 +40,8 @@ object AudioCaptureEvents {
 
 class AudioCaptureForegroundService : Service() {
     companion object {
-        const val ACTION_START = "com.example.equalizer_pro.CAPTURE_START"
-        const val ACTION_STOP = "com.example.equalizer_pro.CAPTURE_STOP"
+        const val ACTION_START = "com.phakphum.equalizerpro.CAPTURE_START"
+        const val ACTION_STOP = "com.phakphum.equalizerpro.CAPTURE_STOP"
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
         private const val CHANNEL_ID = "equalizer_audio_capture"

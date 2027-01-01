@@ -1,4 +1,4 @@
-package com.example.equalizer_pro
+package com.phakphum.equalizerpro
 
 import android.Manifest
 import android.app.Activity
