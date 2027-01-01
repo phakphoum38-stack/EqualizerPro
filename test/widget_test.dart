@@ -19,10 +19,11 @@ void main() {
     await tester.pumpWidget(const EqualizerPro(audioEnabled: false));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sound studio'), findsOneWidget);
-    expect(find.text('10-band equalizer'), findsOneWidget);
-    expect(find.text('Bass boost'), findsOneWidget);
-    expect(find.text('Drop a track to begin'), findsOneWidget);
+    expect(find.text('Home'), findsWidgets);
+    expect(find.text('EqualizerPro'), findsOneWidget);
+    expect(find.text('Music Player'), findsOneWidget);
+    expect(find.text('YouTube Video'), findsOneWidget);
+    expect(find.text('Playlist'), findsOneWidget);
   });
 
   testWidgets('navigates between tabs and applies a preset', (tester) async {
@@ -34,21 +35,21 @@ void main() {
     await tester.pumpWidget(const EqualizerPro(audioEnabled: false));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Presets'));
+    await tester.tap(find.text('EQ').first);
     await tester.pumpAndSettle();
-    expect(find.text('Sound profiles'), findsOneWidget);
+    expect(find.text('Equalizer'), findsOneWidget);
     expect(find.text('Deep Bass'), findsOneWidget);
 
     await tester.tap(find.text('Deep Bass'));
     await tester.pumpAndSettle();
     expect(find.text('ACTIVE'), findsWidgets);
 
-    await tester.tap(find.text('Library'));
+    await tester.tap(find.text('Music'));
     await tester.pumpAndSettle();
-    expect(find.text('Your library'), findsOneWidget);
-    expect(find.text('Your session is ready for music'), findsOneWidget);
+    expect(find.text('Music Player'), findsOneWidget);
+    expect(find.text('Unified Playlist'), findsOneWidget);
 
-    await tester.tap(find.text('YouTube'));
+    await tester.tap(find.text('Video'));
     await tester.pumpAndSettle();
     expect(find.text('YouTube playlists'), findsOneWidget);
     expect(find.text('Add a YouTube link'), findsOneWidget);
@@ -75,17 +76,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.text('Sound studio'), findsOneWidget);
+    expect(find.text('Home'), findsWidgets);
 
-    await tester.tap(find.text('Presets'));
+    await tester.tap(find.text('EQ').first);
     await tester.pumpAndSettle();
-    expect(find.text('Sound profiles'), findsOneWidget);
+    expect(find.text('Equalizer'), findsOneWidget);
 
-    await tester.tap(find.text('Library'));
+    await tester.tap(find.text('Music'));
     await tester.pumpAndSettle();
-    expect(find.text('Your library'), findsOneWidget);
+    expect(find.text('Music Player'), findsOneWidget);
 
-    await tester.tap(find.text('YouTube'));
+    await tester.tap(find.text('Video'));
     await tester.pumpAndSettle();
     expect(find.text('YouTube playlists'), findsOneWidget);
     expect(find.text('Open YouTube'), findsOneWidget);

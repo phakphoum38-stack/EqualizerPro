@@ -87,9 +87,109 @@ class _YoutubeVideoPlayerPageState extends State<YoutubeVideoPlayerPage>
               'EqualizerPro cannot capture this player audio for its DSP; '
               'DSP is available for supported local or imported audio.',
             ),
+            const SizedBox(height: 20),
+            const _YouTubeEqualizerNotice(),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _YouTubeEqualizerNotice extends StatelessWidget {
+  const _YouTubeEqualizerNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: const Color(0xFF15152B),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Equalizer',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0x22EC4899),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: const Text(
+                    'NOT ROUTED',
+                    style: TextStyle(
+                      color: Color(0xFFEC4899),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Switch(value: false, onChanged: null),
+              ],
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'YouTube embedded audio does not expose PCM to EqualizerPro. '
+              'These controls are shown as a preview and are disabled; '
+              'the app EQ remains available for supported local audio.',
+              style: TextStyle(color: Color(0xFFA1A1C0), fontSize: 12),
+            ),
+            const SizedBox(height: 16),
+            const Row(
+              children: [
+                Expanded(child: _ReadOnlyEqBand(label: '60')),
+                Expanded(child: _ReadOnlyEqBand(label: '230')),
+                Expanded(child: _ReadOnlyEqBand(label: '910')),
+                Expanded(child: _ReadOnlyEqBand(label: '3.6K')),
+                Expanded(child: _ReadOnlyEqBand(label: '14K')),
+                Expanded(child: _ReadOnlyEqBand(label: 'Pre')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReadOnlyEqBand extends StatelessWidget {
+  const _ReadOnlyEqBand({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const Text('0 dB', style: TextStyle(fontSize: 10)),
+        const SizedBox(height: 4),
+        SizedBox(
+          height: 86,
+          child: RotatedBox(
+            quarterTurns: 3,
+            child: Slider(value: 0, min: -12, max: 12, onChanged: null),
+          ),
+        ),
+        Text(
+          label,
+          style: const TextStyle(color: Color(0xFFA1A1C0), fontSize: 10),
+        ),
+      ],
     );
   }
 }

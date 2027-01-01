@@ -4,9 +4,9 @@ import 'package:provider/provider.dart';
 import '../features/ai/presentation/pages/ai_assistant_tab.dart';
 import '../features/github/presentation/pages/github_ai_writer_page.dart';
 import '../features/help/presentation/pages/help_page.dart';
+import '../features/home/home_screen.dart';
 
 import 'studio_controller.dart';
-import 'studio_pages.dart';
 import 'studio_painters.dart';
 import '../youtube/youtube_page.dart';
 import '../youtube/youtube_playback_controller.dart';
@@ -51,10 +51,10 @@ class _StudioShellState extends State<StudioShell> {
                         child: IndexedStack(
                           index: controller.selectedTab,
                           children: const [
-                            StudioPage(),
-                            PresetsPage(),
-                            LibraryPage(),
+                            HomeScreen(),
+                            MusicLibraryScreen(),
                             YoutubePage(),
+                            EqualizerScreen(),
                           ],
                         ),
                       ),
@@ -66,7 +66,10 @@ class _StudioShellState extends State<StudioShell> {
           ),
         ],
       ),
-      bottomNavigationBar: desktop ? null : const _MobileNavigation(),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [const MiniPlayer(), if (!desktop) const _MobileNavigation()],
+      ),
     );
   }
 
@@ -83,7 +86,7 @@ class _StudioShellState extends State<StudioShell> {
       });
       return;
     }
-    if (controller.selectedTab == 0) {
+    if (controller.selectedTab == 2) {
       _youtubePausedForHiddenTab = false;
       return;
     }
@@ -124,7 +127,7 @@ class _StudioShellState extends State<StudioShell> {
                     : Icons.check_circle_outline_rounded,
                 color: controller.messageIsError
                     ? const Color(0xFFFF8B8B)
-                    : const Color(0xFF9B7BFF),
+                    : const Color(0xFF8B5CF6),
               ),
               const SizedBox(width: 12),
               Expanded(child: Text(controller.message!)),
@@ -197,17 +200,12 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<StudioController>();
-    final titles = [
-      'Sound studio',
-      'Sound profiles',
-      'Your library',
-      'YouTube connect',
-    ];
+    final titles = ['Home', 'Music Player', 'YouTube Video', 'Equalizer'];
     final subtitles = [
+      'Play • Watch • Equalize',
+      '${controller.tracks.length} tracks in your music library.',
+      'Watch videos with the official embedded player.',
       'Shape every detail of your sound.',
-      'Start with a curve, then make it yours.',
-      '${controller.tracks.length} tracks in this session.',
-      'Open YouTube, copy a link, and play it here.',
     ];
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -280,7 +278,7 @@ class _TopBar extends StatelessWidget {
               switch (value) {
                 case 'assistant':
                   page = Scaffold(
-                    backgroundColor: const Color(0xFF080B11),
+                    backgroundColor: const Color(0xFF050510),
                     appBar: AppBar(title: const Text('EQ Assistant')),
                     body: const AiAssistantTab(),
                   );
@@ -332,7 +330,7 @@ class _MobileNavigation extends StatelessWidget {
     return NavigationBar(
       height: 68,
       backgroundColor: const Color(0xF20D1219),
-      indicatorColor: const Color(0x229B7BFF),
+      indicatorColor: const Color(0x338B5CF6),
       selectedIndex: controller.selectedTab,
       onDestinationSelected: controller.selectTab,
       destinations: [
@@ -370,7 +368,7 @@ class _NavigationTile extends StatelessWidget {
           duration: const Duration(milliseconds: 220),
           height: 62,
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFF9B7BFF) : Colors.transparent,
+            color: selected ? const Color(0xFF8B5CF6) : Colors.transparent,
             borderRadius: BorderRadius.circular(17),
           ),
           child: Column(
@@ -378,14 +376,14 @@ class _NavigationTile extends StatelessWidget {
             children: [
               Icon(
                 selected ? destination.selectedIcon : destination.icon,
-                color: selected ? const Color(0xFF11170B) : Colors.white54,
+                color: selected ? Colors.white : const Color(0xFF8E8EA8),
                 size: 22,
               ),
               const SizedBox(height: 4),
               Text(
                 destination.label,
                 style: TextStyle(
-                  color: selected ? const Color(0xFF11170B) : Colors.white54,
+                  color: selected ? const Color(0xFF050510) : Colors.white54,
                   fontSize: 9.5,
                   fontWeight: FontWeight.w700,
                 ),
@@ -410,7 +408,7 @@ class _BrandMark extends StatelessWidget {
       height: 46,
       padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
-        color: const Color(0xFF9B7BFF),
+        color: const Color(0xFF8B5CF6),
         borderRadius: BorderRadius.circular(15),
         boxShadow: const [
           BoxShadow(color: Color(0x339B7BFF), blurRadius: 22, spreadRadius: 1),
@@ -446,7 +444,7 @@ class _EngineStatus extends StatelessWidget {
             height: 7,
             decoration: BoxDecoration(
               color: ready && active
-                  ? const Color(0xFF9B7BFF)
+                  ? const Color(0xFF8B5CF6)
                   : ready
                   ? const Color(0xFFFFD86B)
                   : Colors.white30,
@@ -478,7 +476,7 @@ class _AboutDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: const Color(0xFF151B24),
-      icon: const Icon(Icons.graphic_eq_rounded, color: Color(0xFF9B7BFF)),
+      icon: const Icon(Icons.graphic_eq_rounded, color: Color(0xFF8B5CF6)),
       title: const Text('Equalizer Pro'),
       content: const Text(
         'Your equalizer and effect settings are saved automatically on this device. '
@@ -503,20 +501,12 @@ class _Destination {
 }
 
 const _destinations = [
-  _Destination('Studio', Icons.tune_outlined, Icons.tune_rounded),
+  _Destination('Home', Icons.home_outlined, Icons.home_rounded),
+  _Destination('Music', Icons.music_note_outlined, Icons.music_note_rounded),
   _Destination(
-    'Presets',
-    Icons.auto_awesome_outlined,
-    Icons.auto_awesome_rounded,
+    'Video',
+    Icons.play_circle_outline_rounded,
+    Icons.play_circle_rounded,
   ),
-  _Destination(
-    'Library',
-    Icons.library_music_outlined,
-    Icons.library_music_rounded,
-  ),
-  _Destination(
-    'YouTube',
-    Icons.smart_display_outlined,
-    Icons.smart_display_rounded,
-  ),
+  _Destination('EQ', Icons.tune_outlined, Icons.tune_rounded),
 ];
