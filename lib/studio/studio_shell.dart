@@ -260,9 +260,7 @@ class _TopBar extends StatelessWidget {
             IconButton.filledTonal(
               tooltip: controller.isSystemAudioEqRunning
                   ? 'Stop external audio EQ · ${controller.systemAudioEqStatus}'
-                  : kIsWeb
-                      ? 'Capture a browser tab audio for EQ'
-                      : 'Capture permitted app audio for EQ',
+                  : 'Capture audio for EQ',
               onPressed: controller.isSystemAudioEqRunning
                   ? controller.stopSystemAudioEq
                   : controller.startSystemAudioEq,
@@ -510,6 +508,11 @@ const _destinations = [
   _Destination(
     'Video',
     Icons.play_circle_outline_rounded,
+    Icons.play_circle_rounded,
+  ),
+  _Destination('EQ', Icons.tune_outlined, Icons.tune_rounded),
+];
+ed,
     Icons.play_circle_rounded,
   ),
   _Destination('EQ', Icons.tune_outlined, Icons.tune_rounded),
