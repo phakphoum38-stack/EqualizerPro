@@ -1,10 +1,12 @@
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import 'studio_controller.dart';
 import 'studio_models.dart';
 import 'studio_painters.dart';
+import '../youtube/youtube_playback_controller.dart';
 
 class StudioPage extends StatelessWidget {
   const StudioPage({super.key});
@@ -62,6 +64,7 @@ class PlayerPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<StudioController>();
+    final youtube = context.watch<YoutubePlaybackController?>();
     final track = controller.currentTrack;
     return DropTarget(
       onDragEntered: (_) => controller.setDraggingFile(true),
@@ -89,6 +92,11 @@ class PlayerPanel extends StatelessWidget {
             duration: const Duration(milliseconds: 280),
             child: controller.isDraggingFile
                 ? const _DropOverlay(key: ValueKey('drop'))
+                : (youtube?.hasVideo ?? false)
+                ? _YoutubeNowPlaying(
+                    key: const ValueKey('youtube'),
+                    compact: compact,
+                  )
                 : Column(
                     key: const ValueKey('player'),
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -212,6 +220,68 @@ class PlayerPanel extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _YoutubeNowPlaying extends StatelessWidget {
+  const _YoutubeNowPlaying({super.key, required this.compact});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final youtube = context.watch<YoutubePlaybackController>();
+    final player = youtube.playerController;
+    if (player == null) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const _SectionEyebrow(label: 'NOW PLAYING · YOUTUBE'),
+            const Spacer(),
+            IconButton(
+              tooltip: 'Stop YouTube playback',
+              onPressed: youtube.clear,
+              icon: const Icon(Icons.stop_circle_outlined),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          youtube.title ?? 'YouTube video',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontSize: compact ? 19 : 24),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          youtube.channelTitle ?? 'YouTube',
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.5),
+            fontSize: 12.5,
+          ),
+        ),
+        SizedBox(height: compact ? 16 : 22),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: YoutubePlayer(controller: player, aspectRatio: 16 / 9),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Official YouTube player · EQ/DSP is not applied. '
+          'Use local or imported audio for EqualizerPro processing.',
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.5),
+            fontSize: 11,
+            height: 1.4,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1428,40 +1498,94 @@ class AudioDiagnosticsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<StudioController>();
+    final youtube = context.watch<YoutubePlaybackController?>();
     final track = controller.currentTrack;
-    final live = controller.isLocalDspLive;
+    final isYoutube = youtube?.hasVideo ?? false;
+    final live = !isYoutube && controller.isLocalDspLive;
     final dspReady =
-        controller.dspFiltersReady && controller.hasDecodedLocalAudio;
-    final statusColor = live
-        ? const Color(0xFF45D9F5)
-        : const Color(0xFF8B93A2);
-    final String eqStatus;
-    if (!dspReady) {
-      eqStatus = 'DSP unavailable';
-    } else if (controller.equalizerEnabled) {
-      eqStatus = 'EQ enabled';
+        !isYoutube &&
+        controller.dspFiltersReady &&
+        controller.hasDecodedLocalAudio;
+    final Color statusColor;
+    if (isYoutube) {
+      statusColor = const Color(0xFFB38BFF);
+    } else if (live) {
+      statusColor = const Color(0xFF45D9F5);
     } else {
-      eqStatus = 'EQ bypassed';
+      statusColor = const Color(0xFF8B93A2);
     }
-    final String outputStatus;
-    if (controller.isLocalOutputActive) {
-      outputStatus = 'Playing';
-    } else if (track == null) {
-      outputStatus = 'No output';
-    } else {
-      outputStatus = 'Paused / stopped';
-    }
+
     final String liveStatus;
-    if (live) {
+    if (isYoutube) {
+      liveStatus = 'YOUTUBE · DSP OFF';
+    } else if (live) {
       liveStatus = 'DSP LIVE';
     } else if (dspReady) {
       liveStatus = 'DSP READY';
     } else {
       liveStatus = 'DSP IDLE';
     }
-    final outputDetail = controller.isLocalOutputActive
-        ? 'Active local audio voice'
-        : 'Output is not currently playing';
+
+    final String sourceStatus;
+    final String sourceDetail;
+    if (isYoutube) {
+      sourceStatus = 'YouTube embedded';
+      sourceDetail = youtube?.title ?? 'Official YouTube player';
+    } else {
+      sourceStatus = track == null ? 'No local source' : 'Local audio';
+      sourceDetail = track?.name ?? 'Import a track to begin';
+    }
+
+    final String decoderStatus;
+    final String decoderDetail;
+    if (isYoutube) {
+      decoderStatus = 'PCM not exposed';
+      decoderDetail = 'Official iframe audio path';
+    } else if (controller.hasDecodedLocalAudio) {
+      decoderStatus = 'Audio voice ready';
+      decoderDetail = 'SoLoud-managed PCM format';
+    } else {
+      decoderStatus = 'Waiting for decoder';
+      decoderDetail = 'No active decoded voice';
+    }
+
+    final String eqStatus;
+    if (isYoutube) {
+      eqStatus = 'Not routed';
+    } else if (!dspReady) {
+      eqStatus = 'DSP unavailable';
+    } else if (controller.equalizerEnabled) {
+      eqStatus = 'EQ enabled';
+    } else {
+      eqStatus = 'EQ bypassed';
+    }
+    final String dspDetail;
+    if (isYoutube) {
+      dspDetail = 'DSP is not applied to YouTube';
+    } else if (dspReady) {
+      dspDetail = 'SoLoud filter chain configured';
+    } else {
+      dspDetail = 'Engine or filters not ready';
+    }
+
+    final String outputStatus;
+    final String outputDetail;
+    if (isYoutube) {
+      outputStatus = 'Foreground player';
+      outputDetail = 'Official YouTube iframe';
+    } else if (controller.isLocalOutputActive) {
+      outputStatus = 'Playing';
+      outputDetail = 'Local audio · ${controller.audioOutputRouteLabel}';
+    } else if (controller.audioOutputRouteLabel == 'No output device') {
+      outputStatus = 'No output device';
+      outputDetail = 'Connect a speaker or headphones';
+    } else if (track == null) {
+      outputStatus = 'No output';
+      outputDetail = 'Output is not currently playing';
+    } else {
+      outputStatus = 'Paused / stopped';
+      outputDetail = 'Output is not currently playing';
+    }
 
     return GlassPanel(
       padding: const EdgeInsets.all(20),
@@ -1489,9 +1613,7 @@ class AudioDiagnosticsPanel extends StatelessWidget {
                 child: Text(
                   liveStatus,
                   style: TextStyle(
-                    color: live
-                        ? const Color(0xFF45D9F5)
-                        : const Color(0xFFB6BDCA),
+                    color: statusColor,
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.7,
@@ -1502,7 +1624,10 @@ class AudioDiagnosticsPanel extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Text(
-            controller.audioDiagnosticsMessage,
+            isYoutube
+                ? 'YouTube is playing in the official embedded player. '
+                      'Its audio is not routed through local DSP.'
+                : controller.audioDiagnosticsMessage,
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.78),
               fontSize: 13,
@@ -1517,36 +1642,30 @@ class AudioDiagnosticsPanel extends StatelessWidget {
               _DiagnosticStageCard(
                 icon: Icons.library_music_rounded,
                 title: 'SOURCE',
-                status: track == null ? 'No local source' : 'Local audio',
-                detail: track?.name ?? 'Import a track to begin',
-                active: track != null,
+                status: sourceStatus,
+                detail: sourceDetail,
+                active: isYoutube || track != null,
               ),
               _DiagnosticStageCard(
                 icon: Icons.graphic_eq_rounded,
                 title: 'DECODER / PCM',
-                status: controller.hasDecodedLocalAudio
-                    ? 'Audio voice ready'
-                    : 'Waiting for decoder',
-                detail: controller.hasDecodedLocalAudio
-                    ? 'SoLoud-managed PCM format'
-                    : 'No active decoded voice',
-                active: controller.hasDecodedLocalAudio,
+                status: decoderStatus,
+                detail: decoderDetail,
+                active: !isYoutube && controller.hasDecodedLocalAudio,
               ),
               _DiagnosticStageCard(
                 icon: Icons.tune_rounded,
                 title: 'DSP',
                 status: eqStatus,
-                detail: dspReady
-                    ? 'SoLoud filter chain configured'
-                    : 'Engine or filters not ready',
-                active: dspReady,
+                detail: dspDetail,
+                active: !isYoutube && dspReady,
               ),
               _DiagnosticStageCard(
                 icon: Icons.speaker_rounded,
                 title: 'OUTPUT',
                 status: outputStatus,
                 detail: outputDetail,
-                active: controller.isLocalOutputActive,
+                active: isYoutube || controller.isLocalOutputActive,
               ),
             ],
           ),

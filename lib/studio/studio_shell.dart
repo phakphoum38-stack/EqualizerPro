@@ -9,6 +9,7 @@ import 'studio_controller.dart';
 import 'studio_pages.dart';
 import 'studio_painters.dart';
 import '../youtube/youtube_page.dart';
+import '../youtube/youtube_playback_controller.dart';
 
 class StudioShell extends StatefulWidget {
   const StudioShell({super.key});
@@ -19,11 +20,14 @@ class StudioShell extends StatefulWidget {
 
 class _StudioShellState extends State<StudioShell> {
   String? _displayedMessage;
+  bool _youtubePausedForHiddenTab = false;
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<StudioController>();
+    final youtube = context.watch<YoutubePlaybackController>();
     _showPendingMessage(controller);
+    _syncYoutubePlayback(controller, youtube);
     final width = MediaQuery.sizeOf(context).width;
     final desktop = width >= 980;
 
@@ -64,6 +68,33 @@ class _StudioShellState extends State<StudioShell> {
       ),
       bottomNavigationBar: desktop ? null : const _MobileNavigation(),
     );
+  }
+
+  void _syncYoutubePlayback(
+    StudioController controller,
+    YoutubePlaybackController youtube,
+  ) {
+    if (controller.isPlaying && youtube.hasVideo) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && controller.isPlaying && youtube.hasVideo) {
+          youtube.pauseForHiddenPage();
+          youtube.clear();
+        }
+      });
+      return;
+    }
+    if (controller.selectedTab == 0) {
+      _youtubePausedForHiddenTab = false;
+      return;
+    }
+    if (youtube.hasVideo && !_youtubePausedForHiddenTab) {
+      _youtubePausedForHiddenTab = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && controller.selectedTab != 0) {
+          youtube.pauseForHiddenPage();
+        }
+      });
+    }
   }
 
   void _showPendingMessage(StudioController controller) {

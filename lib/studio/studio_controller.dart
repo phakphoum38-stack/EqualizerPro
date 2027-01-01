@@ -73,6 +73,7 @@ class StudioController extends ChangeNotifier {
   SystemAudioEqBridge? _systemAudioEqBridge;
   bool _disposed = false;
   int? _lastPublishedAudioServiceSecond;
+  String _audioOutputRouteLabel = 'System default route';
   Map<String, TrackEqProfile> _trackEqProfiles = {};
   Future<void> _trackProfileWriteQueue = Future<void>.value();
   List<double> _globalFallbackGains = _starterCurve;
@@ -192,6 +193,8 @@ class StudioController extends ChangeNotifier {
 
   bool get isLocalOutputActive => isPlaying && hasDecodedLocalAudio;
 
+  String get audioOutputRouteLabel => _audioOutputRouteLabel;
+
   bool get dspFiltersReady {
     if (!isEngineReady || !_engine.isInitialized) return false;
     try {
@@ -225,6 +228,10 @@ class StudioController extends ChangeNotifier {
     if (!dspFiltersReady) {
       return 'One or more DSP filters are unavailable. Check the audio engine.';
     }
+    if (_audioOutputRouteLabel == 'No output device') {
+      return 'No audio output device is available. '
+          'Connect a speaker or headphones.';
+    }
     if (!isPlaying) {
       return 'The local audio route is ready. '
           'Press Play to start DSP processing.';
@@ -240,6 +247,15 @@ class StudioController extends ChangeNotifier {
       final session = await AudioSession.instance;
       await session.configure(const AudioSessionConfiguration.music());
       await session.setActive(true);
+      if (_supportsAudioDeviceEnumeration) {
+        try {
+          _updateAudioOutputRoute(
+            await session.getDevices(includeInputs: false),
+          );
+        } on Exception {
+          // Device discovery is optional; it must not block local DSP startup.
+        }
+      }
       await _engine.init(
         automaticCleanup: true,
         bufferSize: 1024,
@@ -265,6 +281,11 @@ class StudioController extends ChangeNotifier {
     }
   }
 
+  bool get _supportsAudioDeviceEnumeration =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
   void _listenForAudioInterruptions(AudioSession session) {
     _subscriptions.add(
       session.becomingNoisyEventStream.listen((_) {
@@ -277,6 +298,26 @@ class StudioController extends ChangeNotifier {
         }
       }),
     );
+    if (_supportsAudioDeviceEnumeration) {
+      _subscriptions.add(
+        session.devicesChangedEventStream.listen((_) async {
+          try {
+            final devices = await session.getDevices(includeInputs: false);
+            if (_disposed) return;
+            _updateAudioOutputRoute(devices);
+            if (devices.isEmpty && isPlaying) {
+              final handle = _validHandle;
+              if (handle != null) _engine.setPause(handle, true);
+              isPlaying = false;
+              _publishAudioServiceState();
+            }
+            notifyListeners();
+          } on Exception {
+            // Keep the last known route when the platform cannot enumerate it.
+          }
+        }),
+      );
+    }
     _subscriptions.add(
       session.interruptionEventStream.listen((event) {
         if (!isEngineReady) return;
@@ -301,6 +342,17 @@ class StudioController extends ChangeNotifier {
         }
       }),
     );
+  }
+
+  void _updateAudioOutputRoute(Set<AudioDevice> devices) {
+    final outputs = devices
+        .where((device) => device.isOutput)
+        .map((device) => device.name)
+        .where((name) => name.trim().isNotEmpty)
+        .toList(growable: false);
+    _audioOutputRouteLabel = outputs.isEmpty
+        ? 'No output device'
+        : outputs.join(', ');
   }
 
   void _startMeter() {

@@ -11,7 +11,7 @@ import '../playlist/unified_playlist_panel.dart';
 import 'youtube_link.dart';
 import 'youtube_metadata_api.dart';
 import 'youtube_playlist_store.dart';
-import 'youtube_video_player_page.dart';
+import 'youtube_playback_controller.dart';
 
 class YoutubePage extends StatefulWidget {
   const YoutubePage({super.key});
@@ -138,6 +138,24 @@ class _YoutubePageState extends State<YoutubePage> {
         setState(() => _searching = false);
       }
     }
+  }
+
+  Future<void> _playVideo(
+    String videoId,
+    String title,
+    String channelTitle,
+  ) async {
+    final studio = context.read<StudioController>();
+    if (studio.isPlaying) {
+      await studio.togglePlayback();
+    }
+    if (!mounted) return;
+    await context.read<YoutubePlaybackController>().playVideo(
+      videoId: videoId,
+      title: title,
+      channelTitle: channelTitle,
+    );
+    studio.selectTab(0);
   }
 
   Future<void> _addSearchResult(YoutubeVideoMetadata video) async {
@@ -550,11 +568,10 @@ class _YoutubePageState extends State<YoutubePage> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     subtitle: Text(video.channelTitle),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) =>
-                            YoutubeVideoPlayerPage(videoId: video.videoId),
-                      ),
+                    onTap: () => _playVideo(
+                      video.videoId,
+                      video.title,
+                      video.channelTitle,
                     ),
                     trailing: IconButton(
                       tooltip: 'Add to playlist',
@@ -725,15 +742,11 @@ class _YoutubePageState extends State<YoutubePage> {
                             ),
                             onTap: _opening
                                 ? null
-                                : () {
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) => YoutubeVideoPlayerPage(
-                                          videoId: entry.videoId,
-                                        ),
-                                      ),
-                                    );
-                                  },
+                                : () => _playVideo(
+                                    entry.videoId,
+                                    entry.title ?? 'YouTube video',
+                                    entry.channelTitle ?? 'YouTube',
+                                  ),
                             trailing: IconButton(
                               tooltip: 'Remove link',
                               onPressed: () => _remove(playlist, entry),
