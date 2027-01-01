@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../studio/studio_controller.dart';
+import '../playlist/unified_playlist_panel.dart';
 import 'youtube_link.dart';
 import 'youtube_playlist_store.dart';
 import 'youtube_video_player_page.dart';
@@ -303,6 +304,8 @@ class _YoutubePageState extends State<YoutubePage> {
               ],
             ),
           ),
+          const SizedBox(height: 14),
+          const UnifiedPlaylistPanel(),
           const SizedBox(height: 14),
           _Panel(
             child: Column(
