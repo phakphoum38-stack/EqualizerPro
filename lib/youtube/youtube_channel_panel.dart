@@ -1,3 +1,4 @@
+// dart format off
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -174,3 +175,4 @@ class _State extends State<YoutubeChannelPanel> {
     );
   }
 }
+// dart format on
