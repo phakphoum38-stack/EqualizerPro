@@ -1,10 +1,12 @@
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import 'studio_controller.dart';
 import 'studio_models.dart';
 import 'studio_painters.dart';
+import '../youtube/youtube_playback_controller.dart';
 
 class StudioPage extends StatelessWidget {
   const StudioPage({super.key});
@@ -39,6 +41,10 @@ class StudioPage extends StatelessWidget {
                       ],
                     ),
                   const SizedBox(height: 16),
+                  const AudioDiagnosticsPanel(),
+                  const SizedBox(height: 16),
+                  const LibraryPanel(),
+                  const SizedBox(height: 16),
                   const EqualizerPanel(),
                 ],
               ),
@@ -58,6 +64,7 @@ class PlayerPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<StudioController>();
+    final youtube = context.watch<YoutubePlaybackController?>();
     final track = controller.currentTrack;
     return DropTarget(
       onDragEntered: (_) => controller.setDraggingFile(true),
@@ -71,7 +78,7 @@ class PlayerPanel extends StatelessWidget {
           boxShadow: controller.isDraggingFile
               ? const [
                   BoxShadow(
-                    color: Color(0x55C8FF3D),
+                    color: Color(0x55B56CFF),
                     blurRadius: 34,
                     spreadRadius: 2,
                   ),
@@ -85,6 +92,11 @@ class PlayerPanel extends StatelessWidget {
             duration: const Duration(milliseconds: 280),
             child: controller.isDraggingFile
                 ? const _DropOverlay(key: ValueKey('drop'))
+                : (youtube?.hasVideo ?? false)
+                ? _YoutubeNowPlaying(
+                    key: const ValueKey('youtube'),
+                    compact: compact,
+                  )
                 : Column(
                     key: const ValueKey('player'),
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -118,7 +130,10 @@ class PlayerPanel extends StatelessWidget {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          _AlbumArtwork(active: track != null),
+                          _AlbumArtwork(
+                            active: track != null,
+                            size: compact ? 78 : 148,
+                          ),
                           const SizedBox(width: 18),
                           Expanded(
                             child: Column(
@@ -137,7 +152,8 @@ class PlayerPanel extends StatelessWidget {
                                 Text(
                                   track == null
                                       ? 'Your music stays private on this device'
-                                      : '${track.extension} • ${track.displaySize} • Local session',
+                                      : '${track.extension} • ${track.displaySize} • '
+                                            '${track.id != null ? 'Saved on this device' : 'Local session'}',
                                   style: TextStyle(
                                     color: Colors.white.withValues(alpha: 0.48),
                                     fontSize: 12.5,
@@ -211,6 +227,105 @@ class PlayerPanel extends StatelessWidget {
   }
 }
 
+class _YoutubeNowPlaying extends StatelessWidget {
+  const _YoutubeNowPlaying({super.key, required this.compact});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final youtube = context.watch<YoutubePlaybackController>();
+    final player = youtube.playerController;
+    if (player == null) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const _SectionEyebrow(label: 'NOW PLAYING · YOUTUBE'),
+            const Spacer(),
+            IconButton(
+              tooltip: 'Stop YouTube playback',
+              onPressed: youtube.clear,
+              icon: const Icon(Icons.stop_circle_outlined),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          youtube.title ?? 'YouTube video',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontSize: compact ? 19 : 24),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          youtube.channelTitle ?? 'YouTube',
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.5),
+            fontSize: 12.5,
+          ),
+        ),
+        SizedBox(height: compact ? 16 : 22),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: YoutubePlayer(controller: player, aspectRatio: 16 / 9),
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconButton(
+              tooltip: 'Shuffle',
+              onPressed: youtube.toggleShuffle,
+              icon: Icon(
+                Icons.shuffle_rounded,
+                color: youtube.shuffle ? const Color(0xFFA78BFA) : null,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Previous',
+              onPressed: youtube.playPrevious,
+              icon: const Icon(Icons.skip_previous_rounded),
+            ),
+            IconButton.filled(
+              tooltip: youtube.isPlaying ? 'Pause' : 'Play',
+              onPressed: youtube.togglePlayPause,
+              icon: Icon(
+                youtube.isPlaying
+                    ? Icons.pause_rounded
+                    : Icons.play_arrow_rounded,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Next',
+              onPressed: youtube.playNext,
+              icon: const Icon(Icons.skip_next_rounded),
+            ),
+            IconButton(
+              tooltip: 'Stop',
+              onPressed: youtube.clear,
+              icon: const Icon(Icons.stop_rounded),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Official YouTube player · EQ/DSP is not applied. '
+          'Use local or imported audio for EqualizerPro processing.',
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.5),
+            fontSize: 11,
+            height: 1.4,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _DropOverlay extends StatelessWidget {
   const _DropOverlay({super.key});
 
@@ -226,7 +341,7 @@ class _DropOverlay extends StatelessWidget {
               width: 72,
               height: 72,
               decoration: const BoxDecoration(
-                color: Color(0xFFC8FF3D),
+                color: Color(0xFF8B5CF6),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -253,35 +368,36 @@ class _DropOverlay extends StatelessWidget {
 }
 
 class _AlbumArtwork extends StatelessWidget {
-  const _AlbumArtwork({required this.active});
+  const _AlbumArtwork({required this.active, required this.size});
 
   final bool active;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
-      width: 78,
-      height: 78,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(size * 0.15),
         gradient: active
             ? const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFFC8FF3D), Color(0xFF4BBF98)],
+                colors: [Color(0xFF8B5CF6), Color(0xFF06B6D4)],
               )
             : const LinearGradient(
                 colors: [Color(0xFF252D37), Color(0xFF171D25)],
               ),
         boxShadow: active
-            ? const [BoxShadow(color: Color(0x33C8FF3D), blurRadius: 24)]
+            ? const [BoxShadow(color: Color(0x338B5CF6), blurRadius: 24)]
             : null,
       ),
       child: Icon(
         active ? Icons.graphic_eq_rounded : Icons.music_note_rounded,
-        color: active ? const Color(0xFF10170B) : Colors.white30,
-        size: 36,
+        color: active ? const Color(0xFF050510) : Colors.white30,
+        size: size * 0.46,
       ),
     );
   }
@@ -295,6 +411,7 @@ class _PlaybackControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<StudioController>();
+    final tight = compact || MediaQuery.sizeOf(context).width < 420;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -304,7 +421,7 @@ class _PlaybackControls extends StatelessWidget {
           selected: controller.shuffle,
           onTap: controller.toggleShuffle,
         ),
-        SizedBox(width: compact ? 4 : 14),
+        SizedBox(width: tight ? 4 : 14),
         IconButton(
           tooltip: 'Previous track',
           onPressed: controller.tracks.isEmpty
@@ -313,7 +430,7 @@ class _PlaybackControls extends StatelessWidget {
           icon: const Icon(Icons.skip_previous_rounded),
           iconSize: 30,
         ),
-        SizedBox(width: compact ? 6 : 12),
+        SizedBox(width: tight ? 6 : 12),
         SizedBox(
           width: 62,
           height: 62,
@@ -321,8 +438,8 @@ class _PlaybackControls extends StatelessWidget {
             style: FilledButton.styleFrom(
               shape: const CircleBorder(),
               padding: EdgeInsets.zero,
-              backgroundColor: const Color(0xFFC8FF3D),
-              foregroundColor: const Color(0xFF11170B),
+              backgroundColor: const Color(0xFF8B5CF6),
+              foregroundColor: const Color(0xFF050510),
             ),
             onPressed: controller.isLoadingTrack
                 ? null
@@ -341,7 +458,7 @@ class _PlaybackControls extends StatelessWidget {
                   ),
           ),
         ),
-        SizedBox(width: compact ? 6 : 12),
+        SizedBox(width: tight ? 6 : 12),
         IconButton(
           tooltip: 'Next track',
           onPressed: controller.tracks.isEmpty
@@ -350,7 +467,7 @@ class _PlaybackControls extends StatelessWidget {
           icon: const Icon(Icons.skip_next_rounded),
           iconSize: 30,
         ),
-        SizedBox(width: compact ? 4 : 14),
+        SizedBox(width: tight ? 4 : 14),
         _ToggleIconButton(
           tooltip: 'Repeat',
           icon: Icons.repeat_rounded,
@@ -368,6 +485,25 @@ class EffectsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<StudioController>();
+    final youtube = context.watch<YoutubePlaybackController?>();
+    final isYoutube = youtube?.hasVideo ?? false;
+    final live = !isYoutube && controller.isLocalDspLive;
+    final dspReady =
+        !isYoutube &&
+        controller.dspFiltersReady &&
+        controller.hasDecodedLocalAudio;
+    final statusLabel = isYoutube
+        ? 'YOUTUBE · DSP OFF'
+        : live
+        ? 'DSP LIVE'
+        : dspReady
+        ? 'DSP READY'
+        : 'DSP IDLE';
+    final statusColor = isYoutube
+        ? const Color(0xFFEC4899)
+        : live
+        ? const Color(0xFF06B6D4)
+        : const Color(0xFFA1A1C0);
     return GlassPanel(
       padding: const EdgeInsets.all(22),
       child: Column(
@@ -380,13 +516,13 @@ class EffectsPanel extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                 decoration: BoxDecoration(
-                  color: const Color(0x185FE7FF),
+                  color: statusColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(99),
                 ),
-                child: const Text(
-                  'DSP LIVE',
+                child: Text(
+                  statusLabel,
                   style: TextStyle(
-                    color: Color(0xFF5FE7FF),
+                    color: statusColor,
                     fontSize: 9,
                     fontWeight: FontWeight.w900,
                   ),
@@ -408,7 +544,7 @@ class EffectsPanel extends StatelessWidget {
             label: 'Spatial audio',
             value: controller.spatialAudio,
             onChanged: controller.setSpatialAudio,
-            color: const Color(0xFF5FE7FF),
+            color: const Color(0xFF06B6D4),
           ),
           const SizedBox(height: 18),
           EffectSlider(
@@ -424,7 +560,7 @@ class EffectsPanel extends StatelessWidget {
             label: 'Output level',
             value: controller.outputGain,
             onChanged: controller.setOutputGain,
-            color: const Color(0xFFC8FF3D),
+            color: const Color(0xFF8B5CF6),
           ),
           const SizedBox(height: 14),
           Divider(color: Colors.white.withValues(alpha: 0.07)),
@@ -476,7 +612,7 @@ class EqualizerPanel extends StatelessWidget {
                       icon: Icon(
                         Icons.power_settings_new_rounded,
                         color: controller.equalizerEnabled
-                            ? const Color(0xFFC8FF3D)
+                            ? const Color(0xFF8B5CF6)
                             : Colors.white38,
                       ),
                     ),
@@ -496,7 +632,7 @@ class EqualizerPanel extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              color: Color(0xFFC8FF3D),
+                              color: Color(0xFF8B5CF6),
                               fontSize: 11.5,
                             ),
                           ),
@@ -605,7 +741,7 @@ class EqualizerPanel extends StatelessWidget {
       ),
     );
     textController.dispose();
-    if (result != null) studio.saveCustomPreset(result);
+    if (result != null) await studio.saveCustomPreset(result);
   }
 }
 
@@ -637,7 +773,8 @@ class PresetsPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'Choose a profile, then return to Studio to fine-tune every band.',
+                        'Choose a profile, then return to Studio to '
+                        'fine-tune every band.',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.48),
                         ),
@@ -650,7 +787,7 @@ class PresetsPage extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(22),
                       gradient: const LinearGradient(
-                        colors: [Color(0x22C8FF3D), Color(0x115FE7FF)],
+                        colors: [Color(0x22B56CFF), Color(0x115FE7FF)],
                       ),
                     ),
                     padding: const EdgeInsets.all(22),
@@ -659,7 +796,7 @@ class PresetsPage extends StatelessWidget {
                         gains: controller.bands
                             .map((band) => band.gain)
                             .toList(),
-                        color: const Color(0xFFC8FF3D),
+                        color: const Color(0xFF8B5CF6),
                       ),
                     ),
                   );
@@ -774,7 +911,7 @@ class _LibraryDropZone extends StatelessWidget {
         borderRadius: BorderRadius.circular(26),
         border: Border.all(
           color: active
-              ? const Color(0xFFC8FF3D)
+              ? const Color(0xFF8B5CF6)
               : Colors.white.withValues(alpha: 0.08),
           width: active ? 2 : 1,
         ),
@@ -790,7 +927,7 @@ class _LibraryDropZone extends StatelessWidget {
                 active
                     ? Icons.file_download_rounded
                     : Icons.cloud_upload_outlined,
-                color: active ? const Color(0xFFC8FF3D) : Colors.white54,
+                color: active ? const Color(0xFF8B5CF6) : Colors.white54,
                 size: 38,
               ),
               const SizedBox(height: 12),
@@ -870,7 +1007,7 @@ class _TrackTile extends StatelessWidget {
               height: 42,
               decoration: BoxDecoration(
                 color: selected
-                    ? const Color(0xFFC8FF3D)
+                    ? const Color(0xFF8B5CF6)
                     : const Color(0xFF202833),
                 borderRadius: BorderRadius.circular(13),
               ),
@@ -878,7 +1015,7 @@ class _TrackTile extends StatelessWidget {
                 selected && controller.isPlaying
                     ? Icons.graphic_eq_rounded
                     : Icons.music_note_rounded,
-                color: selected ? const Color(0xFF10170B) : Colors.white54,
+                color: selected ? const Color(0xFF050510) : Colors.white54,
               ),
             ),
             const SizedBox(width: 13),
@@ -905,7 +1042,7 @@ class _TrackTile extends StatelessWidget {
                 child: Text(
                   'ACTIVE',
                   style: TextStyle(
-                    color: Color(0xFFC8FF3D),
+                    color: Color(0xFF8B5CF6),
                     fontSize: 9,
                     fontWeight: FontWeight.w900,
                   ),
@@ -964,7 +1101,7 @@ class EqualizerBandControl extends StatelessWidget {
           style: TextStyle(
             color: band.gain.abs() < 0.05
                 ? Colors.white38
-                : const Color(0xFFC8FF3D),
+                : const Color(0xFF8B5CF6),
             fontSize: 10,
             fontWeight: FontWeight.w700,
           ),
@@ -1071,7 +1208,7 @@ class _PresetCardState extends State<PresetCard> {
                         child: const Text(
                           'ACTIVE',
                           style: TextStyle(
-                            color: Color(0xFF11170B),
+                            color: Color(0xFF050510),
                             fontSize: 8.5,
                             fontWeight: FontWeight.w900,
                           ),
@@ -1188,7 +1325,7 @@ class EffectSwitch extends StatelessWidget {
           style: const TextStyle(color: Colors.white30, fontSize: 10.5),
         ),
         value: value,
-        activeThumbColor: const Color(0xFFC8FF3D),
+        activeThumbColor: const Color(0xFF8B5CF6),
         onChanged: onChanged,
       ),
     );
@@ -1217,7 +1354,7 @@ class GlassPanel extends StatelessWidget {
         borderRadius: BorderRadius.circular(28),
         border: Border.all(
           color: highlighted
-              ? const Color(0xFFC8FF3D)
+              ? const Color(0xFF8B5CF6)
               : Colors.white.withValues(alpha: 0.07),
           width: highlighted ? 1.8 : 1,
         ),
@@ -1248,7 +1385,7 @@ class _SectionEyebrow extends StatelessWidget {
           width: 5,
           height: 5,
           decoration: const BoxDecoration(
-            color: Color(0xFFC8FF3D),
+            color: Color(0xFF8B5CF6),
             shape: BoxShape.circle,
           ),
         ),
@@ -1286,7 +1423,7 @@ class _ToggleIconButton extends StatelessWidget {
       tooltip: tooltip,
       onPressed: onTap,
       icon: Icon(icon),
-      color: selected ? const Color(0xFFC8FF3D) : Colors.white38,
+      color: selected ? const Color(0xFF8B5CF6) : Colors.white38,
     );
   }
 }
@@ -1324,4 +1461,364 @@ String formatDuration(Duration duration) {
     return '${duration.inHours}:$minutes:$seconds';
   }
   return '$minutes:$seconds';
+}
+
+class LibraryPanel extends StatelessWidget {
+  const LibraryPanel({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<StudioController>();
+    return GlassPanel(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'YOUR LOCAL LIBRARY',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+              ),
+              Text(
+                '${controller.tracks.length} tracks',
+                style: const TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Import multiple audio files',
+                onPressed: () => controller.pickAudioFiles(multiple: true),
+                icon: const Icon(Icons.library_add),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (controller.tracks.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 18),
+              child: Text(
+                'Your imported audio files will be saved privately '
+                'on this device.',
+              ),
+            )
+          else
+            ReorderableListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: controller.tracks.length,
+              onReorderItem: (oldIndex, newIndex) {
+                controller.reorderTracks(oldIndex, newIndex);
+              },
+              itemBuilder: (context, index) {
+                final track = controller.tracks[index];
+                final selected = controller.currentTrackIndex == index;
+                return ListTile(
+                  key: ValueKey(track.id ?? '${track.name}-$index'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    track.isAvailable ? Icons.music_note : Icons.cloud_off,
+                    color: selected ? const Color(0xFF8B5CF6) : Colors.white54,
+                  ),
+                  title: Text(
+                    track.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    track.isAvailable
+                        ? '${track.extension} • ${track.displaySize} • '
+                              'Saved on this device'
+                        : '${track.extension} • File unavailable — '
+                              're-import required',
+                  ),
+                  onTap: track.isAvailable
+                      ? () => controller.playTrack(index)
+                      : null,
+                  trailing: IconButton(
+                    tooltip: 'Remove from library',
+                    onPressed: () => controller.removeTrack(index),
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class AudioDiagnosticsPanel extends StatelessWidget {
+  const AudioDiagnosticsPanel({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<StudioController>();
+    final youtube = context.watch<YoutubePlaybackController?>();
+    final track = controller.currentTrack;
+    final isYoutube = youtube?.hasVideo ?? false;
+    final live = !isYoutube && controller.isLocalDspLive;
+    final dspReady =
+        !isYoutube &&
+        controller.dspFiltersReady &&
+        controller.hasDecodedLocalAudio;
+    final Color statusColor;
+    if (isYoutube) {
+      statusColor = const Color(0xFFB38BFF);
+    } else if (live) {
+      statusColor = const Color(0xFF45D9F5);
+    } else {
+      statusColor = const Color(0xFF8B93A2);
+    }
+
+    final String liveStatus;
+    if (isYoutube) {
+      liveStatus = 'YOUTUBE · DSP OFF';
+    } else if (live) {
+      liveStatus = 'DSP LIVE';
+    } else if (dspReady) {
+      liveStatus = 'DSP READY';
+    } else {
+      liveStatus = 'DSP IDLE';
+    }
+
+    final String sourceStatus;
+    final String sourceDetail;
+    if (isYoutube) {
+      sourceStatus = 'YouTube embedded';
+      sourceDetail = youtube?.title ?? 'Official YouTube player';
+    } else {
+      sourceStatus = track == null ? 'No local source' : 'Local audio';
+      sourceDetail = track?.name ?? 'Import a track to begin';
+    }
+
+    final String decoderStatus;
+    final String decoderDetail;
+    if (isYoutube) {
+      decoderStatus = 'PCM not exposed';
+      decoderDetail = 'Official iframe audio path';
+    } else if (controller.hasDecodedLocalAudio) {
+      decoderStatus = 'Audio voice ready';
+      decoderDetail = 'SoLoud-managed PCM format';
+    } else {
+      decoderStatus = 'Waiting for decoder';
+      decoderDetail = 'No active decoded voice';
+    }
+
+    final String eqStatus;
+    if (isYoutube) {
+      eqStatus = 'Not routed';
+    } else if (!dspReady) {
+      eqStatus = 'DSP unavailable';
+    } else if (controller.equalizerEnabled) {
+      eqStatus = 'EQ enabled';
+    } else {
+      eqStatus = 'EQ bypassed';
+    }
+    final String dspDetail;
+    if (isYoutube) {
+      dspDetail = 'DSP is not applied to YouTube';
+    } else if (dspReady) {
+      dspDetail = 'SoLoud filter chain configured';
+    } else {
+      dspDetail = 'Engine or filters not ready';
+    }
+
+    final String outputStatus;
+    final String outputDetail;
+    if (isYoutube) {
+      outputStatus = 'Foreground player';
+      outputDetail = 'Official YouTube iframe';
+    } else if (controller.isLocalOutputActive) {
+      outputStatus = 'Playing';
+      outputDetail = 'Local audio · ${controller.audioOutputRouteLabel}';
+    } else if (controller.audioOutputRouteLabel == 'No output device') {
+      outputStatus = 'No output device';
+      outputDetail = 'Connect a speaker or headphones';
+    } else if (track == null) {
+      outputStatus = 'No output';
+      outputDetail = 'Output is not currently playing';
+    } else {
+      outputStatus = 'Paused / stopped';
+      outputDetail = 'Output is not currently playing';
+    }
+
+    return GlassPanel(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 8,
+            children: [
+              const _SectionEyebrow(label: 'AUDIO DIAGNOSTICS'),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: statusColor.withValues(alpha: 0.32),
+                  ),
+                ),
+                child: Text(
+                  liveStatus,
+                  style: TextStyle(
+                    color: statusColor,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.7,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            isYoutube
+                ? 'YouTube is playing in the official embedded player. '
+                      'Its audio is not routed through local DSP.'
+                : controller.audioDiagnosticsMessage,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.78),
+              fontSize: 13,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              _DiagnosticStageCard(
+                icon: Icons.library_music_rounded,
+                title: 'SOURCE',
+                status: sourceStatus,
+                detail: sourceDetail,
+                active: isYoutube || track != null,
+              ),
+              _DiagnosticStageCard(
+                icon: Icons.graphic_eq_rounded,
+                title: 'DECODER / PCM',
+                status: decoderStatus,
+                detail: decoderDetail,
+                active: !isYoutube && controller.hasDecodedLocalAudio,
+              ),
+              _DiagnosticStageCard(
+                icon: Icons.tune_rounded,
+                title: 'DSP',
+                status: eqStatus,
+                detail: dspDetail,
+                active: !isYoutube && dspReady,
+              ),
+              _DiagnosticStageCard(
+                icon: Icons.speaker_rounded,
+                title: 'OUTPUT',
+                status: outputStatus,
+                detail: outputDetail,
+                active: isYoutube || controller.isLocalOutputActive,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'YouTube embedded playback is separate and is not '
+            'processed by this local DSP route.',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.42),
+              fontSize: 11,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DiagnosticStageCard extends StatelessWidget {
+  const _DiagnosticStageCard({
+    required this.icon,
+    required this.title,
+    required this.status,
+    required this.detail,
+    required this.active,
+  });
+
+  final IconData icon;
+  final String title;
+  final String status;
+  final String detail;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = active ? const Color(0xFF45D9F5) : const Color(0xFF8B93A2);
+    final statusIcon = active
+        ? Icons.check_circle_rounded
+        : Icons.radio_button_unchecked;
+
+    return Container(
+      width: 190,
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0D131C),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: accent.withValues(alpha: 0.22)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 16, color: accent),
+              const SizedBox(width: 7),
+              Text(
+                title,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.5),
+                  fontSize: 9,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                ),
+              ),
+              const Spacer(),
+              Icon(statusIcon, size: 13, color: accent),
+            ],
+          ),
+          const SizedBox(height: 11),
+          Text(
+            status,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            detail,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.45),
+              fontSize: 10,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

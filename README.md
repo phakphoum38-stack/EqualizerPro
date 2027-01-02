@@ -11,34 +11,35 @@ Equalizer Pro is a responsive Flutter audio workspace for web, mobile, and deskt
 - Apply six built-in sound profiles or save a custom profile for the current session.
 - Process audio with bass boost, spatial reverb, stereo width, output gain, dynamic normalization, warm saturation, and a safety limiter.
 - Use the Studio, Presets, and Library tabs in desktop or mobile layouts.
+- Open the top-bar **More tools** menu for the offline EQ guide, read-only GitHub PR workspace, and Help.
 - Open YouTube or YouTube Music in the trusted system browser, sign in with Google, then paste a video, Short, Live, or Music link into the YouTube tab.
-- Play supported YouTube links inline on Android, iOS, macOS, and web, with an external-browser fallback on Windows and Linux.
+- Save YouTube links in named playlists and open them in the official YouTube / YouTube Music app; YouTube audio is not downloaded or processed by local DSP.
 - Keep EQ and effect settings saved locally between launches.
 
-Imported audio stays on the device and is not uploaded. The session library is cleared when the app closes.
+Imported audio stays on the device and is not uploaded. The local audio library persists imported audio bytes and metadata in app-private storage, restores saved tracks on launch, and supports reorder and removal. YouTube link playlists store URLs and metadata only and open through the official YouTube app or website; they are not downloaded or sent through local DSP. The EQ guide is rule-based and offline; a connected AI provider is not configured. The GitHub PR workspace is read-only, uses a temporary token only to read open PRs, and does not push code. The token is cleared when the screen is disposed. Pull Request details open in the official GitHub website.
 
 ## YouTube and Google sign-in
 
 Open the **YouTube** tab and choose **Open YouTube / Google login**. Google authentication takes place in the trusted system browser; Equalizer Pro never asks for or stores a Google password. Copy a song or video URL, return to Equalizer Pro, and choose **Paste link** to load it.
 
-The embedded player uses YouTube's official IFrame Player API. YouTube media remains inside YouTube's protected player, so the local SoLoud EQ and DSP chain only processes imported MP3, WAV, OGG, and FLAC files. Reading private playlists directly inside the app would additionally require a project-specific Google OAuth client and YouTube Data API consent configuration.
+YouTube entries are saved as canonical links in named playlists and always open in the official YouTube or YouTube Music app. This feature does not download, extract, convert, or cache YouTube audio. Playlist order and names are stored locally on this device. EqualizerPro does not embed or capture YouTube playback. The local SoLoud EQ/DSP chain processes imported MP3, WAV, OGG, and FLAC files only. YouTube Premium offline downloads remain inside YouTube and cannot be exported as audio files by this app.
 
 ## Supported platforms
 
 | Platform | GitHub artifact | Package | Playback notes |
 | --- | --- | --- | --- |
-| Android | `equalizer-pro-android-<version>-<build>` | APK and AAB | Local DSP and inline YouTube player |
-| iOS | `equalizer-pro-ios-<version>-<build>` | Unsigned IPA | Local DSP and inline YouTube player |
-| Web | `equalizer-pro-web-<version>-<build>` | Static site ZIP | Browser audio and inline YouTube player |
+| Android | `equalizer-pro-android-<version>-<build>` | APK and AAB | Local DSP; YouTube opens externally |
+| iOS | `equalizer-pro-ios-<version>-<build>` | Unsigned IPA | Local DSP; YouTube opens externally |
+| Web | `equalizer-pro-web-<version>-<build>` | Static site ZIP | Browser audio; YouTube opens externally |
 | Windows | `equalizer-pro-windows-<version>-<build>` | Portable ZIP | Local DSP; YouTube opens in the browser |
 | Linux | `equalizer-pro-linux-<version>-<build>` | Portable TAR.GZ | Local DSP; YouTube opens in the browser |
-| macOS | `equalizer-pro-macos-<version>-<build>` | App ZIP | Local DSP and inline YouTube player |
+| macOS | `equalizer-pro-macos-<version>-<build>` | App ZIP | Local DSP; YouTube opens externally |
 
 The current automated build version is `1.2.0+3`. Keep all files from a desktop artifact together because the executable depends on the bundled Flutter, audio, and codec libraries.
 
 ## Download GitHub builds
 
-1. Open [Build all platforms](https://github.com/phakphoum38-stack/EqualizerPro/actions/workflows/build-ios.yml).
+1. Open [Build all platforms](https://github.com/phakphum12345/EqualizerPro-player/actions/workflows/build-ios.yml).
 2. Select a successful workflow run.
 3. Scroll to **Artifacts** and download the package for your platform. GitHub may require you to sign in.
 4. Extract the downloaded artifact ZIP. The platform package and its SHA-256 checksum are inside.
@@ -188,3 +189,23 @@ gh workflow run build-ios.yml -f build_name=1.2.0 -f build_number=3
 ## Implementation notes
 
 The app uses `flutter_soloud` for low-latency playback, its 10-band parametric EQ and global DSP filters, and `audio_session` for mobile audio focus. It uses `desktop_drop` for drag-and-drop input, `file_picker` for browsing, `provider` for state, and `shared_preferences` for local settings. The live waveform comes from the audio engine's playback samples. No remote service is required and audio never leaves the device.
+
+Preset and navigation regression coverage includes restoring custom presets after controller recreation and returning from Help and GitHub PR Workspace to Studio on narrow and desktop layouts.
+
+## YouTube link playlists
+
+Playlists store validated YouTube video links and metadata only. Opening an entry launches the official YouTube app or website; EqualizerPro does not download, extract, cache, or export YouTube audio. The local EQ/DSP chain processes imported audio files, not playback from other apps.
+
+Playlist entries are validated as YouTube video links and are stored as links/metadata only. They do not become local audio files and cannot be sent through the local EQ playback path.
+
+Persistent native library hardening also rejects malformed filenames before deriving metadata and repairs missing/corrupt duplicate files when the user re-imports the original audio. Browser persistence is handled separately by PR #11.
+
+
+## Local audio library
+
+On supported native platforms, imported audio is stored in app-private storage and verified with SHA-256 when restored. Browser storage is provided separately by the IndexedDB adapter in PR #11.
+
+Identical imports are deduplicated by SHA-256. If the stored bytes are missing or fail verification, re-importing the original file repairs the app-private copy.
+The native library is device-local; it is not a cloud backup or cross-device sync service.
+
+The local library records file metadata and a SHA-256 digest, checks stored bytes on restore, and marks missing or modified files unavailable instead of silently playing corrupted content.

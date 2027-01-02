@@ -36,13 +36,18 @@ dependencies:
   cupertino_icons: ^1.0.8
   provider: ^6.1.5+1
   shared_preferences: ^2.5.5
+  path_provider: ^2.1.6
+  crypto: ^3.0.7
   audio_session: ^0.2.3
+  audio_service: ^0.18.18
   file_picker: ^11.0.2
   desktop_drop: ^0.7.1
   flutter_soloud: ^4.0.12
   youtube_player_iframe: ^6.0.2
   url_launcher: ^6.3.2
   http: ^1.6.0
+  google_sign_in: ^6.2.2
+  indexed_db: ^1.0.1
   flutter_markdown: ^0.7.7+1
   cached_network_image: ^4.0.0
 

@@ -1,0 +1,14 @@
+name = "equalizerpro-youtube-metadata"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[[kv_namespaces]]
+binding = "RATE_LIMIT_KV"
+id = "REPLACE_WITH_RATE_LIMIT_KV_NAMESPACE_ID"
+
+[[kv_namespaces]]
+binding = "RESPONSE_CACHE"
+id = "REPLACE_WITH_RESPONSE_CACHE_KV_NAMESPACE_ID"
+
+[vars]
+ALLOWED_ORIGINS = "https://phakphum12345.github.io"

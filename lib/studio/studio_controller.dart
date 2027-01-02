@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
@@ -9,10 +11,41 @@ import 'package:flutter/material.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../audio/dsp_parameter_mapper.dart';
+import '../audio/live_eq.dart';
+import '../audio/system_audio_eq_bridge.dart';
+import '../library/local_audio_library.dart';
+import 'studio_audio_handler.dart';
 import 'studio_models.dart';
+import 'track_eq_profile_store.dart';
 
 class StudioController extends ChangeNotifier {
-  StudioController({required this.audioEnabled});
+  StudioController({
+    required this.audioEnabled,
+    LocalAudioLibrary? localAudioLibrary,
+    this.audioHandler,
+  }) : _localLibrary = localAudioLibrary {
+    final handler = audioHandler;
+    if (handler != null) {
+      handler.onPlay = () async {
+        if (!isPlaying) await togglePlayback();
+      };
+      handler.onPause = () async {
+        if (isPlaying) await togglePlayback();
+      };
+      handler.onStop = () async {
+        if (isPlaying) await togglePlayback();
+      };
+      handler.onPrevious = () => skip(-1);
+      handler.onNext = () => skip(1);
+      handler.onSeek = (value) async {
+        if (duration.inMilliseconds > 0) {
+          await seek(value.inMilliseconds / duration.inMilliseconds);
+        }
+      };
+      handler.onSkipToQueueItem = playTrack;
+    }
+  }
 
   static const _frequencies = <String>[
     '32',
@@ -30,6 +63,7 @@ class StudioController extends ChangeNotifier {
   static const _supportedExtensions = <String>{'mp3', 'wav', 'ogg', 'flac'};
 
   final bool audioEnabled;
+  final EqualizerAudioHandler? audioHandler;
   SoLoud? _engineInstance;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
   StreamSubscription<StreamSoundEvent>? _soundEventSubscription;
@@ -37,7 +71,18 @@ class StudioController extends ChangeNotifier {
   AudioSource? _source;
   SoundHandle? _handle;
   AudioData? _audioData;
+  SystemAudioEqBridge? _systemAudioEqBridge;
   bool _disposed = false;
+  int? _lastPublishedAudioServiceSecond;
+  String _audioOutputRouteLabel = 'System default route';
+  Map<String, TrackEqProfile> _trackEqProfiles = {};
+  Future<void> _trackProfileWriteQueue = Future<void>.value();
+  List<double> _globalFallbackGains = _starterCurve;
+  String _globalFallbackPresetName = 'Signature';
+
+  String systemAudioEqStatus = 'idle';
+  bool get isSystemAudioEqRunning =>
+      WebLiveEq.running || (_systemAudioEqBridge?.isRunning ?? false);
 
   SoLoud get _engine => _engineInstance ??= SoLoud.instance;
 
@@ -51,9 +96,19 @@ class StudioController extends ChangeNotifier {
   );
 
   final List<AudioTrack> tracks = [];
+  LocalAudioLibrary? _localLibrary;
   final List<EqualizerPreset> customPresets = [];
 
   int selectedTab = 0;
+  String? pendingYoutubeVideoId;
+  String? pendingYoutubeTitle;
+  void openYoutubeVideo(String videoId, String title) {
+    pendingYoutubeVideoId = videoId;
+    pendingYoutubeTitle = title;
+    selectedTab = 2;
+    notifyListeners();
+  }
+
   int? currentTrackIndex;
   bool isPlaying = false;
   bool isLoadingTrack = false;
@@ -145,13 +200,73 @@ class StudioController extends ChangeNotifier {
     return (position.inMilliseconds / duration.inMilliseconds).clamp(0, 1);
   }
 
+  bool get hasDecodedLocalAudio => _source != null && _validHandle != null;
+
+  bool get isLocalOutputActive => isPlaying && hasDecodedLocalAudio;
+
+  String get audioOutputRouteLabel => _audioOutputRouteLabel;
+
+  bool get dspFiltersReady {
+    if (!isEngineReady || !_engine.isInitialized) return false;
+    try {
+      final filters = _engine.filters;
+      return filters.parametricEqFilter.isActive &&
+          filters.bassBoostFilter.isActive &&
+          filters.freeverbFilter.isActive &&
+          filters.waveShaperFilter.isActive &&
+          filters.compressorFilter.isActive &&
+          filters.limiterFilter.isActive;
+    } on Exception {
+      return false;
+    }
+  }
+
+  bool get isLocalDspLive => isLocalOutputActive && dspFiltersReady;
+
+  String get audioDiagnosticsMessage {
+    if (currentTrack == null) {
+      return 'Import a local audio track to inspect its processing route.';
+    }
+    if (!isEngineReady) {
+      return 'The SoLoud DSP engine is not ready on this device.';
+    }
+    if (!hasDecodedLocalAudio) {
+      return isLoadingTrack
+          ? 'The selected track is loading and being decoded.'
+          : 'The decoded audio voice is not ready. '
+                'Try playing the track again.';
+    }
+    if (!dspFiltersReady) {
+      return 'One or more DSP filters are unavailable. Check the audio engine.';
+    }
+    if (_audioOutputRouteLabel == 'No output device') {
+      return 'No audio output device is available. '
+          'Connect a speaker or headphones.';
+    }
+    if (!isPlaying) {
+      return 'The local audio route is ready. '
+          'Press Play to start DSP processing.';
+    }
+    return 'Local audio is playing through the configured SoLoud DSP chain.';
+  }
+
   Future<void> initialize() async {
     await _restoreSettings();
+    await _restoreLocalTracks();
     if (!audioEnabled || _disposed) return;
     try {
       final session = await AudioSession.instance;
       await session.configure(const AudioSessionConfiguration.music());
       await session.setActive(true);
+      if (_supportsAudioDeviceEnumeration) {
+        try {
+          _updateAudioOutputRoute(
+            await session.getDevices(includeInputs: false),
+          );
+        } on Exception {
+          // Device discovery is optional; it must not block local DSP startup.
+        }
+      }
       await _engine.init(
         automaticCleanup: true,
         bufferSize: 1024,
@@ -177,6 +292,11 @@ class StudioController extends ChangeNotifier {
     }
   }
 
+  bool get _supportsAudioDeviceEnumeration =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
   void _listenForAudioInterruptions(AudioSession session) {
     _subscriptions.add(
       session.becomingNoisyEventStream.listen((_) {
@@ -184,10 +304,31 @@ class StudioController extends ChangeNotifier {
         if (handle != null && isPlaying) {
           _engine.setPause(handle, true);
           isPlaying = false;
+          _publishAudioServiceState();
           notifyListeners();
         }
       }),
     );
+    if (_supportsAudioDeviceEnumeration) {
+      _subscriptions.add(
+        session.devicesChangedEventStream.listen((_) async {
+          try {
+            final devices = await session.getDevices(includeInputs: false);
+            if (_disposed) return;
+            _updateAudioOutputRoute(devices);
+            if (devices.isEmpty && isPlaying) {
+              final handle = _validHandle;
+              if (handle != null) _engine.setPause(handle, true);
+              isPlaying = false;
+              _publishAudioServiceState();
+            }
+            notifyListeners();
+          } on Exception {
+            // Keep the last known route when the platform cannot enumerate it.
+          }
+        }),
+      );
+    }
     _subscriptions.add(
       session.interruptionEventStream.listen((event) {
         if (!isEngineReady) return;
@@ -201,6 +342,7 @@ class StudioController extends ChangeNotifier {
             final handle = _validHandle;
             if (handle != null) _engine.setPause(handle, true);
             isPlaying = false;
+            _publishAudioServiceState();
             notifyListeners();
           }
         } else if (event.type == AudioInterruptionType.duck) {
@@ -213,6 +355,17 @@ class StudioController extends ChangeNotifier {
     );
   }
 
+  void _updateAudioOutputRoute(Set<AudioDevice> devices) {
+    final outputs = devices
+        .where((device) => device.isOutput)
+        .map((device) => device.name)
+        .where((name) => name.trim().isNotEmpty)
+        .toList(growable: false);
+    _audioOutputRouteLabel = outputs.isEmpty
+        ? 'No output device'
+        : outputs.join(', ');
+  }
+
   void _startMeter() {
     _meterTimer?.cancel();
     _meterTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
@@ -220,6 +373,10 @@ class StudioController extends ChangeNotifier {
       final handle = _validHandle;
       if (handle != null) {
         position = _engine.getPosition(handle);
+        if (position.inSeconds != _lastPublishedAudioServiceSecond) {
+          _lastPublishedAudioServiceSecond = position.inSeconds;
+          _publishAudioServiceState();
+        }
       }
       try {
         _audioData?.updateSamples();
@@ -259,12 +416,12 @@ class StudioController extends ChangeNotifier {
     if (!bass.isActive) bass.activate();
     bass
       ..wet.value = bassBoost
-      ..boost.value = 1 + bassBoost * 6;
+      ..boost.value = DspParameterMapper.bassBoostMultiplier(bassBoost);
 
     final space = _engine.filters.freeverbFilter;
     if (!space.isActive) space.activate();
     space
-      ..wet.value = spatialAudio * 0.42
+      ..wet.value = DspParameterMapper.reverbWet(spatialAudio)
       ..roomSize.value = 0.2 + spatialAudio * 0.75
       ..damp.value = 0.28 + spatialAudio * 0.5
       ..width.value = stereoWidth;
@@ -298,14 +455,13 @@ class StudioController extends ChangeNotifier {
   }
 
   void _applyEqualizerBands() {
+    WebLiveEq.setGains(_gainsInFrequencyOrder());
     if (!isEngineReady && !_engine.isInitialized) return;
     final equalizer = _engine.filters.parametricEqFilter;
     for (final band in bands) {
       final engineIndex = _bandIndex(band);
-      equalizer.bandGain(engineIndex).value = math
-          .pow(10, band.gain / 20)
-          .toDouble()
-          .clamp(0, 4);
+      equalizer.bandGain(engineIndex).value =
+          DspParameterMapper.equalizerLinearGain(band.gain);
     }
   }
 
@@ -328,6 +484,25 @@ class StudioController extends ChangeNotifier {
           ),
       ];
     }
+    final savedGlobalGains =
+        preferences.getStringList('eq.global_gains') ?? savedGains;
+    if (savedGlobalGains?.length == bands.length) {
+      _globalFallbackGains = savedGlobalGains!
+          .map((gain) => double.tryParse(gain) ?? 0)
+          .map((gain) => gain.clamp(-12, 12).toDouble())
+          .toList(growable: false);
+    }
+    _globalFallbackPresetName =
+        preferences.getString('eq.global_preset') ??
+        preferences.getString('eq.preset') ??
+        _globalFallbackPresetName;
+    _trackEqProfiles = TrackEqProfileStore(
+      preferences,
+    ).load(bandCount: bands.length);
+    bands = [
+      for (var i = 0; i < bands.length; i++)
+        bands[i].copyWith(gain: _globalFallbackGains[i]),
+    ];
     bassBoost = preferences.getDouble('effect.bass') ?? bassBoost;
     spatialAudio = preferences.getDouble('effect.spatial') ?? spatialAudio;
     stereoWidth = preferences.getDouble('effect.width') ?? stereoWidth;
@@ -335,12 +510,126 @@ class StudioController extends ChangeNotifier {
     normalize = preferences.getBool('effect.normalize') ?? normalize;
     warmSaturation = preferences.getBool('effect.warm') ?? warmSaturation;
     equalizerEnabled = preferences.getBool('eq.enabled') ?? equalizerEnabled;
-    activePresetName = preferences.getString('eq.preset') ?? activePresetName;
+    activePresetName = _globalFallbackPresetName;
+    final encodedPresets = preferences.getString('eq.custom_presets');
+    if (encodedPresets != null) {
+      try {
+        final decoded = jsonDecode(encodedPresets);
+        if (decoded is List) {
+          customPresets
+            ..clear()
+            ..addAll(
+              decoded
+                  .whereType<Map<String, dynamic>>()
+                  .where((item) {
+                    final gains = item['gains'];
+                    return item['name'] is String &&
+                        gains is List &&
+                        gains.length == bands.length &&
+                        gains.every((gain) => gain is num);
+                  })
+                  .map(
+                    (item) => EqualizerPreset(
+                      name: (item['name'] as String).trim(),
+                      description: 'Your saved DSP profile',
+                      icon: Icons.tune_rounded,
+                      gains: (item['gains'] as List)
+                          .map(
+                            (gain) => (gain as num)
+                                .toDouble()
+                                .clamp(-12, 12)
+                                .toDouble(),
+                          )
+                          .toList(growable: false),
+                      accentValue: 0xFFC8FF3D,
+                      isCustom: true,
+                    ),
+                  )
+                  .where((preset) => preset.name.isNotEmpty),
+            );
+        }
+      } on FormatException {
+        customPresets.clear();
+      }
+    }
     notifyListeners();
+  }
+
+  void _restoreEqForTrack(AudioTrack track) {
+    final profile = track.id == null ? null : _trackEqProfiles[track.id!];
+    final gains = profile?.gains ?? _globalFallbackGains;
+    bands = [
+      for (var i = 0; i < bands.length; i++) bands[i].copyWith(gain: gains[i]),
+    ];
+    activePresetName = profile?.presetName ?? _globalFallbackPresetName;
+  }
+
+  void _persistActiveEqProfile() {
+    final trackId = currentTrack?.id;
+    final gains = _gainsInFrequencyOrder();
+    if (trackId == null) {
+      _globalFallbackGains = List<double>.unmodifiable(gains);
+      _globalFallbackPresetName = activePresetName;
+      unawaited(_persistSettings());
+      return;
+    }
+    _trackEqProfiles[trackId] = TrackEqProfile(
+      presetName: activePresetName,
+      gains: List<double>.unmodifiable(gains),
+    );
+    _queueTrackProfileSave();
+  }
+
+  void _queueTrackProfileSave() {
+    final snapshot = Map<String, TrackEqProfile>.unmodifiable(_trackEqProfiles);
+    _trackProfileWriteQueue = _trackProfileWriteQueue.then((_) async {
+      final preferences = await SharedPreferences.getInstance();
+      await TrackEqProfileStore(preferences).save(snapshot);
+    });
+    unawaited(_trackProfileWriteQueue);
+  }
+
+  Future<LocalAudioLibrary> _getLocalLibrary() async {
+    return _localLibrary ??= LocalAudioLibrary(
+      await SharedPreferences.getInstance(),
+    );
+  }
+
+  Future<void> _restoreLocalTracks() async {
+    try {
+      final library = await _getLocalLibrary();
+      final restored = <AudioTrack>[];
+      for (final metadata in library.loadMetadata()) {
+        final bytes = await library.read(metadata);
+        restored.add(
+          AudioTrack(
+            id: metadata.id,
+            name: metadata.name,
+            extension: metadata.extension,
+            size: metadata.size,
+            bytes: bytes ?? Uint8List(0),
+            isAvailable: bytes != null,
+          ),
+        );
+      }
+      if (_disposed) return;
+      tracks
+        ..clear()
+        ..addAll(restored);
+      _publishAudioServiceQueue();
+      notifyListeners();
+    } catch (error) {
+      _setMessage('Saved audio library could not be restored: $error', true);
+    }
   }
 
   Future<void> _persistSettings() async {
     final preferences = await SharedPreferences.getInstance();
+    await preferences.setStringList(
+      'eq.global_gains',
+      _globalFallbackGains.map((gain) => gain.toStringAsFixed(2)).toList(),
+    );
+    await preferences.setString('eq.global_preset', _globalFallbackPresetName);
     await preferences.setStringList(
       'eq.gains',
       _gainsInFrequencyOrder().map((gain) => gain.toStringAsFixed(2)).toList(),
@@ -353,6 +642,14 @@ class StudioController extends ChangeNotifier {
     await preferences.setBool('effect.warm', warmSaturation);
     await preferences.setBool('eq.enabled', equalizerEnabled);
     await preferences.setString('eq.preset', activePresetName);
+    await preferences.setString(
+      'eq.custom_presets',
+      jsonEncode(
+        customPresets
+            .map((preset) => {'name': preset.name, 'gains': preset.gains})
+            .toList(growable: false),
+      ),
+    );
   }
 
   void selectTab(int index) {
@@ -365,11 +662,10 @@ class StudioController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> pickAudioFiles({bool multiple = false}) async {
+  Future<void> pickAudioFiles({bool multiple = true}) async {
     try {
       final result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: _supportedExtensions.toList(),
+        type: FileType.any,
         allowMultiple: multiple,
         withData: true,
       );
@@ -398,6 +694,21 @@ class StudioController extends ChangeNotifier {
   Future<void> addAudioBytes(String fileName, Uint8List bytes) async {
     final extension = fileName.split('.').last.toLowerCase();
     if (!_supportedExtensions.contains(extension)) {
+      final decoded = utf8.decode(
+        bytes.take(200000).toList(),
+        allowMalformed: true,
+      );
+      final match = RegExp(
+        r'(?:youtu\.be/|youtube\.com/(?:watch\?v=|shorts/|live/|embed/))'
+        r'([A-Za-z0-9_-]{11})',
+      ).firstMatch('$fileName $decoded');
+      if (match != null) {
+        pendingYoutubeVideoId = match.group(1);
+        selectedTab = 2;
+        _setMessage('Opening YouTube link in the Video tab.');
+        notifyListeners();
+        return;
+      }
       _setMessage('Unsupported file. Try MP3, WAV, OGG or FLAC.', true);
       return;
     }
@@ -405,24 +716,104 @@ class StudioController extends ChangeNotifier {
       _setMessage('$fileName is empty.', true);
       return;
     }
-    final cleanName = fileName.contains('.')
-        ? fileName.substring(0, fileName.lastIndexOf('.'))
-        : fileName;
-    tracks.add(
-      AudioTrack(
-        name: cleanName,
-        extension: extension.toUpperCase(),
-        size: bytes.length,
+    try {
+      final library = await _getLocalLibrary();
+      final stored = await library.importBytes(fileName, bytes);
+      final existingIndex = tracks.indexWhere((track) => track.id == stored.id);
+      if (existingIndex >= 0 && tracks[existingIndex].isAvailable) {
+        _setMessage('${stored.name} is already in your library.');
+        return;
+      }
+      final restoredTrack = AudioTrack(
+        id: stored.id,
+        name: stored.name,
+        extension: stored.extension,
+        size: stored.size,
         bytes: bytes,
-      ),
-    );
-    await playTrack(tracks.length - 1, autoPlay: false);
-    _setMessage('${tracks.last.name} added with live DSP enabled.');
+        isAvailable: true,
+      );
+      if (existingIndex >= 0) {
+        tracks[existingIndex] = restoredTrack;
+        await playTrack(existingIndex, autoPlay: false);
+        _setMessage('${stored.name} was restored to your device library.');
+        return;
+      }
+      tracks.add(restoredTrack);
+      _publishAudioServiceQueue();
+      await playTrack(tracks.length - 1, autoPlay: false);
+      _setMessage(
+        '${stored.name} saved to your device library with live DSP enabled.',
+      );
+    } catch (error) {
+      _setMessage(
+        'Could not save $fileName to the local library: $error',
+        true,
+      );
+    }
+  }
+
+  Future<void> removeTrack(int index) async {
+    if (index < 0 || index >= tracks.length) return;
+    final track = tracks[index];
+    if (track.id != null) {
+      await (await _getLocalLibrary()).remove(track.id!);
+      if (_trackEqProfiles.remove(track.id) != null) {
+        _queueTrackProfileSave();
+      }
+    }
+    if (currentTrackIndex == index) {
+      await _releaseCurrentSource();
+      currentTrackIndex = null;
+      isPlaying = false;
+      position = Duration.zero;
+      duration = Duration.zero;
+    } else if (currentTrackIndex != null && currentTrackIndex! > index) {
+      currentTrackIndex = currentTrackIndex! - 1;
+    }
+    tracks.removeAt(index);
+    _publishAudioServiceQueue();
+    if (currentTrack == null) audioHandler?.clearCurrentItem();
+    _publishAudioServiceState();
+    notifyListeners();
+  }
+
+  Future<void> reorderTracks(int oldIndex, int newIndex) async {
+    if (oldIndex < 0 ||
+        oldIndex >= tracks.length ||
+        newIndex < 0 ||
+        newIndex >= tracks.length) {
+      return;
+    }
+    final track = tracks.removeAt(oldIndex);
+    tracks.insert(newIndex, track);
+    if (track.id != null) {
+      await (await _getLocalLibrary()).reorder(oldIndex, newIndex);
+    }
+    final selectedIndex = currentTrackIndex;
+    if (selectedIndex != null) {
+      if (selectedIndex == oldIndex) {
+        currentTrackIndex = newIndex;
+      } else if (oldIndex < selectedIndex && newIndex >= selectedIndex) {
+        currentTrackIndex = selectedIndex - 1;
+      } else if (oldIndex > selectedIndex && newIndex <= selectedIndex) {
+        currentTrackIndex = selectedIndex + 1;
+      }
+    }
+    _publishAudioServiceQueue();
+    notifyListeners();
   }
 
   Future<void> playTrack(int index, {bool autoPlay = true}) async {
     if (index < 0 || index >= tracks.length) return;
+    if (!tracks[index].isAvailable || tracks[index].bytes.isEmpty) {
+      _setMessage(
+        'This saved audio file is unavailable. Remove it and import it again.',
+        true,
+      );
+      return;
+    }
     currentTrackIndex = index;
+    _restoreEqForTrack(tracks[index]);
     position = Duration.zero;
     duration = Duration.zero;
     waveSamples = const [];
@@ -434,6 +825,7 @@ class StudioController extends ChangeNotifier {
       return;
     }
     try {
+      _applyEqualizerBands();
       await _releaseCurrentSource();
       final track = tracks[index];
       _source = await _engine.loadMem(
@@ -449,18 +841,111 @@ class StudioController extends ChangeNotifier {
           isPlaying = false;
           position = duration;
           _handle = null;
+          _publishAudioServiceState();
           notifyListeners();
           unawaited(_handleTrackCompleted());
         }
       });
       isPlaying = autoPlay;
+      _publishAudioServiceQueue();
+      _publishAudioServiceState();
     } catch (error) {
       isPlaying = false;
+      _publishAudioServiceState();
       _setMessage('This audio file could not be decoded: $error', true);
     } finally {
       isLoadingTrack = false;
       notifyListeners();
     }
+  }
+
+  /// Starts best-effort Android playback capture and routes permitted PCM
+  /// through this controller's already-configured SoLoud DSP engine.
+  Future<void> startSystemAudioEq() async {
+    if (!kIsWeb && (!audioEnabled || !isEngineReady)) {
+      _setMessage('The DSP audio engine is not ready on this device.', true);
+      return;
+    }
+    if (kIsWeb) {
+      try {
+        await WebLiveEq.start(_gainsInFrequencyOrder());
+        systemAudioEqStatus = 'live';
+      } catch (error) {
+        systemAudioEqStatus = 'error';
+        _setMessage(
+          error.toString().contains('getDisplayMedia')
+              ? 'Tab audio capture needs Chrome or Edge on a computer. '
+                    'Mobile browsers cannot capture tab audio.'
+              : 'Tab audio EQ could not start: $error',
+          true,
+        );
+      }
+      notifyListeners();
+      return;
+    }
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      _setMessage(
+        'System audio EQ capture is available on Android only.',
+        true,
+      );
+      return;
+    }
+    final bridge = _systemAudioEqBridge ??= SystemAudioEqBridge(
+      engine: _engine,
+      onStatus: (status) {
+        if (_disposed) return;
+        systemAudioEqStatus = status;
+        notifyListeners();
+      },
+    );
+    try {
+      await bridge.start();
+    } catch (error) {
+      systemAudioEqStatus = 'error';
+      _setMessage('System audio EQ could not start: $error', true);
+    }
+  }
+
+  Future<void> stopSystemAudioEq() async {
+    WebLiveEq.stop();
+    final bridge = _systemAudioEqBridge;
+    if (bridge == null) return;
+    await bridge.stop();
+    systemAudioEqStatus = 'stopped';
+    notifyListeners();
+  }
+
+  void _publishAudioServiceQueue() {
+    final handler = audioHandler;
+    if (handler == null) return;
+    handler.publishQueue(
+      tracks
+          .asMap()
+          .entries
+          .map((entry) {
+            final track = entry.value;
+            return MediaItem(
+              id: track.id ?? 'local-session:${track.name}',
+              title: track.name,
+              artist: 'Local audio',
+              duration: entry.key == currentTrackIndex ? duration : null,
+              extras: {'source': 'local', 'extension': track.extension},
+            );
+          })
+          .toList(growable: false),
+      currentIndex: currentTrackIndex,
+    );
+  }
+
+  void _publishAudioServiceState() {
+    audioHandler?.publishPlaybackState(
+      playing: isPlaying,
+      position: position,
+      duration: duration,
+      queueIndex: currentTrackIndex,
+      repeat: repeat,
+      shuffle: shuffle,
+    );
   }
 
   Future<void> _releaseCurrentSource() async {
@@ -494,6 +979,7 @@ class StudioController extends ChangeNotifier {
       final shouldPause = !_engine.getPause(handle);
       _engine.setPause(handle, shouldPause);
       isPlaying = !shouldPause;
+      _publishAudioServiceState();
       notifyListeners();
     } catch (error) {
       _setMessage('Playback failed: $error', true);
@@ -508,6 +994,7 @@ class StudioController extends ChangeNotifier {
       Duration(milliseconds: (duration.inMilliseconds * value).round()),
     );
     position = _engine.getPosition(handle);
+    _publishAudioServiceState();
     notifyListeners();
   }
 
@@ -538,7 +1025,7 @@ class StudioController extends ChangeNotifier {
     activePresetName = 'Custom mix';
     _runDsp(_applyEqualizerBands);
     notifyListeners();
-    unawaited(_persistSettings());
+    _persistActiveEqProfile();
   }
 
   void reorderBand(int oldIndex, int newIndex) {
@@ -556,7 +1043,7 @@ class StudioController extends ChangeNotifier {
     activePresetName = preset.name;
     _runDsp(_applyEqualizerBands);
     notifyListeners();
-    unawaited(_persistSettings());
+    _persistActiveEqProfile();
     _setMessage('${preset.name} preset is processing live audio.');
   }
 
@@ -564,13 +1051,27 @@ class StudioController extends ChangeNotifier {
     applyPreset(builtInPresets.first);
   }
 
-  void saveCustomPreset(String name) {
+  Future<void> saveCustomPreset(String name) async {
     final cleanName = name.trim();
-    if (cleanName.isEmpty) return;
+    if (cleanName.isEmpty) {
+      _setMessage('Enter a name for this preset.', true);
+      return;
+    }
+    final normalizedName = cleanName.toLowerCase();
+    if (builtInPresets.any(
+      (preset) => preset.name.toLowerCase() == normalizedName,
+    )) {
+      _setMessage('That name is already used by a built-in preset.', true);
+      return;
+    }
+    customPresets.removeWhere(
+      (preset) => preset.name.toLowerCase() == normalizedName,
+    );
+    if (customPresets.length >= 50) customPresets.removeAt(0);
     customPresets.add(
       EqualizerPreset(
         name: cleanName,
-        description: 'Your custom DSP profile',
+        description: 'Your saved DSP profile',
         icon: Icons.tune_rounded,
         gains: _gainsInFrequencyOrder(),
         accentValue: 0xFFC8FF3D,
@@ -578,8 +1079,11 @@ class StudioController extends ChangeNotifier {
       ),
     );
     activePresetName = cleanName;
+    _persistActiveEqProfile();
+    await _persistSettings();
+    await _trackProfileWriteQueue;
     notifyListeners();
-    _setMessage('$cleanName saved for this session.');
+    _setMessage('$cleanName saved on this device.');
   }
 
   void toggleEqualizer() {
@@ -598,6 +1102,7 @@ class StudioController extends ChangeNotifier {
 
   void toggleShuffle() {
     shuffle = !shuffle;
+    _publishAudioServiceState();
     notifyListeners();
   }
 
@@ -605,6 +1110,7 @@ class StudioController extends ChangeNotifier {
     repeat = !repeat;
     final handle = _validHandle;
     if (handle != null) _engine.setLooping(handle, repeat);
+    _publishAudioServiceState();
     notifyListeners();
   }
 
@@ -644,7 +1150,9 @@ class StudioController extends ChangeNotifier {
 
   void setOutputGain(double value) {
     outputGain = value;
-    _runDsp(() => _engine.setGlobalVolume(value));
+    _runDsp(
+      () => _engine.setGlobalVolume(DspParameterMapper.outputGain(value)),
+    );
     notifyListeners();
     unawaited(_persistSettings());
   }
@@ -700,7 +1208,16 @@ class StudioController extends ChangeNotifier {
     }
     _audioData?.dispose();
     final engine = _engineInstance;
-    if (engine?.isInitialized ?? false) engine!.deinit();
+    final bridge = _systemAudioEqBridge;
+    if (bridge != null) {
+      unawaited(
+        bridge.stop().whenComplete(() {
+          if (engine?.isInitialized ?? false) engine!.deinit();
+        }),
+      );
+    } else if (engine?.isInitialized ?? false) {
+      engine!.deinit();
+    }
     super.dispose();
   }
 }
