@@ -6,6 +6,7 @@ window.liveEqStart = async function (gains) {
     preferCurrentTab: false,
     selfBrowserSurface: 'exclude',
     systemAudio: 'include',
+    suppressLocalAudioPlayback: true,
   });
   const audioTracks = stream.getAudioTracks();
   if (!audioTracks.length) {
