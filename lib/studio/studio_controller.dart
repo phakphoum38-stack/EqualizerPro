@@ -872,7 +872,13 @@ class StudioController extends ChangeNotifier {
         systemAudioEqStatus = 'live';
       } catch (error) {
         systemAudioEqStatus = 'error';
-        _setMessage('Tab audio EQ could not start: $error', true);
+        _setMessage(
+          error.toString().contains('getDisplayMedia')
+              ? 'Tab audio capture needs Chrome or Edge on a computer. '
+                    'Mobile browsers cannot capture tab audio.'
+              : 'Tab audio EQ could not start: $error',
+          true,
+        );
       }
       notifyListeners();
       return;
